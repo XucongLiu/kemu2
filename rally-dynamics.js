@@ -2,6 +2,8 @@
 // World plane: x/z with y up; heading s.a has forward f=(-sin a, -cos a), left l=(-cos a, sin a).
 // SI units; designed for fixed-step semi-implicit integration at dt = 0.01 s.
 
+import {corner, transferRate} from './suspension.js'
+
 const {abs, sign, min, max, sin, cos, tan, atan, atan2, sqrt, exp, hypot, PI} = Math
 const clamp = (v, lo, hi) => max(lo, min(hi, v))
 const clip = (v, lim) => max(-lim, min(lim, v))
@@ -211,12 +213,12 @@ export function rallyDynamics(s, dt, p) {
 
   // Smoothed telemetry for renderer & audio
   const bodyAccel = clip((u - oldU) / dt - dynW * vy * r, 25)
-  m.accel += (bodyAccel - m.accel) * (1 - exp(-dt * 19))
+  m.accel += (bodyAccel - m.accel) * (1 - exp(-dt * transferRate()))
   m.lateral += (u * r - m.lateral) * (1 - exp(-dt * 17))
   m.yawRate = r; m.slope = slope
   m.slip += (rawSlip - m.slip) * (1 - exp(-dt * 15))
 
-  // Four-corner suspension springs for visual body roll, pitch, and lift
+  // Four corner springs (suspension.js, adjustable) give body roll, pitch and lift
   const ca2 = cos(s.a), sa2 = sin(s.a)
   m.lift = m.pitch = m.roll = 0
   for (const spring of m.springs) {
@@ -227,9 +229,7 @@ export function rallyDynamics(s, dt, p) {
     spring.ground = ground
     const load = -m.accel * z * .0052 - m.lateral * x * .0095
     if (!spring.ready) { spring.travel = ground; spring.ready = true }
-    const error = ground + load - spring.travel
-    spring.velocity += (error * 105 - spring.velocity * 10.6) * dt
-    spring.travel += spring.velocity * dt
+    corner(spring, ground, load, dt)
     spring.travel = ground + clip(spring.travel - ground, .11)
     m.lift += spring.travel * .25
     m.pitch += (z < 0 ? 1 : -1) * spring.travel / (2 * L)

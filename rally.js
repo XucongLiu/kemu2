@@ -620,7 +620,7 @@ export function rallyStage({ scene, tex, random }) {
   buildIM(new T.PlaneGeometry(1.2, 0.8), matStd({ map: makeChevronTex(1), roughness: 0.45 }), chevR, false)
 
   const gateSpecs = [
-    ['#8f1d21', '知行拉力 · 山麓赛段', 'START · FINISH'],
+    ['#8f1d21', 'iKun拉力 · 山麓赛段', 'START · FINISH'],
     ['#2c6f9c', ZONES[1].title, '赛段 2 / 4'],
     ['#b55d1c', ZONES[2].title, '赛段 3 / 4'],
     ['#486c90', ZONES[3].title, '赛段 4 / 4'],

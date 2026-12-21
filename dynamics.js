@@ -1,4 +1,5 @@
 // SI units. Vehicle position refers to the body centre, path integration to the rear axle.
+import {corner,transferRate} from './suspension.js'
 const {abs,sign,min,max,sin,cos,tan,atan,hypot}=Math
 const clip=(v,m)=>max(-m,min(v,m))
 export function chassis(){
@@ -37,7 +38,7 @@ export function dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,ste
  s.x-=ds*sin(s.a+da/2)+rear*(sin(s.a+da)-b)
  s.z-=ds*cos(s.a+da/2)+rear*(cos(s.a+da)-a)
  s.a+=da
- m.accel+=((s.v-oldV)/dt-m.accel)*(1-Math.exp(-dt*19))
+ m.accel+=((s.v-oldV)/dt-m.accel)*(1-Math.exp(-dt*transferRate()))
  m.lateral+=(m.yawRate*s.v-m.lateral)*(1-Math.exp(-dt*17))
  // Feed the tachometer and the sound mixer the same crank speed. The automatic
  // converter slips under load at parking speeds, then follows the driven axle.
@@ -62,9 +63,7 @@ export function dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,ste
   spring.ground=ground
   const load=-m.accel*z*.0064-m.lateral*x*.012
   if(!spring.ready){spring.travel=ground;spring.ready=true}
-  const error=ground+load-spring.travel
-  spring.velocity+=(error*105-spring.velocity*10.6)*dt
-  spring.travel+=spring.velocity*dt
+  corner(spring,ground,load,dt)
   spring.travel=ground+clip(spring.travel-ground,.11)
   m.lift+=spring.travel*.25
   m.pitch+=(z<0?1:-1)*spring.travel/(2*wb)

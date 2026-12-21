@@ -246,7 +246,7 @@ def end():
     }}"""
     body = f"""    <div id="end-block">
       <div id="end-banner" class="clip banner" data-start="0" data-duration="{TOTAL - FINAL_HIT:.2f}">
-        <div class="zh" id="end-title"><svg viewBox="0 0 40 30"><path d="{BADGE}"/></svg>知行驾校 · Kemu2</div>
+        <div class="zh" id="end-title"><svg viewBox="0 0 40 30"><path d="{BADGE}"/></svg>iKun驾校 · Kemu2</div>
         <div id="end-sub">科目二练车 + 四季拉力赛段</div>
         <div class="en" id="end-en">Driving-test practice + a four-season rally</div>
       </div>
@@ -307,7 +307,7 @@ def root(tall):
 
 
 def font():
-    text = ''.join(z[4] for z in ZONES) + '科目二倒车入库分合格场地驾驶技能考试过了。那就去跑拉力知行驾校练车四季赛段浏览器直接玩公里种路面·+'
+    text = ''.join(z[4] for z in ZONES) + '科目二倒车入库分合格场地驾驶技能考试过了。那就去跑拉力iKun驾校练车四季赛段浏览器直接玩公里种路面·+'
     text += '0123456789.:/ ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\'-'
     out = ROOT / 'assets' / 'fonts' / 'noto-sans-sc-kemu.woff2'
     out.parent.mkdir(parents=True, exist_ok=True)

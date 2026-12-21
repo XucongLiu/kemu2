@@ -143,7 +143,7 @@ export function valley({scene,renderer,mesh,group,box,tex,random,signboard}){
   b(oak,0,3.82,.7,w+.8,.21,.21)
   signboard(p,0,3.79,1.09,6.6,1.14,title,'#163c43')
  }
- pavilion(34,5,-PI/2,16,'知 行 驾 校')
+ pavilion(34,5,-PI/2,16,'i K u n  驾 校')
  pavilion(-34,-8,PI/2,20,'科目二 · 候考区')
  pavilion(0,-47,0,20,'山 麓 训 练 场')
  // A distant pagoda anchors the valley skyline.

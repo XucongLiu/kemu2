@@ -1,4 +1,4 @@
-# 知行驾校 · Kemu2 — 科目二驾驶模拟 & 四季拉力赛段
+# iKun驾校 · Kemu2 — 科目二驾驶模拟 & 四季拉力赛段
 
 **English** · [中文](#中文说明)
 
@@ -14,6 +14,9 @@ A browser driving simulator built with three.js. It runs entirely offline from `
 ![Autumn gravel on the rally stage](docs/screenshots/rally-zone2.png)
 
 ## Features
+- Main menu with 科目二, Rally, Beginner tutorial and Settings, a pause menu, and a Chinese / English switch on the menu page.
+- A ten-step beginner tutorial: camera, gears, moving off, steering, stopping, indicators, reversing and parking.
+- Adjustable suspension: spring stiffness (1.0–3.5 Hz) and damping (0.20–1.00), with Comfort, Standard, Sport and Track presets.
 - Cabin view with three real-time mirrors, a chase camera and a top-down view. Day/night with headlights.
 - Single-track vehicle model on the rally stage with weight transfer, tyre slip and a friction circle. Grip changes per surface (asphalt 1.0, wet 0.74, gravel 0.62, snow 0.36). Includes a handbrake and a 5-speed auto or sequential box.
 - Layered engine sound mixed by rpm and throttle from ElevenLabs takes made for this game, plus surface-specific tyre noise, gravel chips, wind and tyre squeal.
@@ -70,6 +73,9 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 **预告片：** [横屏 16:9](docs/trailer/kemu2-trailer-16x9.mp4) · [竖屏 9:16](docs/trailer/kemu2-trailer-9x16.mp4)。预告片画面由游戏逐帧录制，再用 HyperFrames 剪辑（见 [`trailer/`](trailer)）。
 
 ## 特色
+- 主菜单：科目二、拉力赛、新手教程、设置；驾驶中 Esc 打开暂停菜单；主菜单可切换中文 / English。
+- 新手教程十步：视角、挂挡、起步、转向、停车、转向灯、倒车、驻车。
+- 悬挂可调：弹簧刚度（1.0–3.5 Hz）与阻尼（0.20–1.00），预设舒适、标准、运动、赛道。
 - 驾驶室视角配三面实时后视镜，另有跟车与俯视视角，支持昼夜切换与车灯。
 - 拉力赛段采用单轨车辆模型，模拟载荷转移、轮胎侧偏与摩擦圆。各路面抓地不同（柏油 1.0、湿地 0.74、砂石 0.62、积雪 0.36），带手刹，以及 5 挡自动或序列式变速箱。
 - 发动机声由为本游戏生成的 ElevenLabs 素材按转速和油门分层混音。另有各路面胎噪、碎石打底盘声、风噪与轮胎尖叫。

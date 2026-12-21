@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>知行驾校 · 科目二模拟训练</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>iKun驾校 · 科目二模拟训练</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--panel:rgba(22,28,37,.93);--heat:#ffb75c;--light:#fff4de;--line:#ffffff26;--muted:#c1c7d0}
@@ -51,6 +51,7 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--heat)}
 @media(max-height:660px){#guide{bottom:72px;font-size:12px;padding:6px 10px}#task{margin:0;font-size:12px}#help,#tele,#log{display:none}header{top:6px}footer{bottom:7px}}
 
 .minimal header,.minimal footer,.minimal #guide{display:none}
+.menuopen header,.menuopen footer,.menuopen #guide,.menuopen #toast,.tutoring #guide{display:none}.menuopen #map{visibility:hidden}
 #settings button.active{background:#ffbf69;color:#252633}
 #bindingStatus{position:sticky;top:0;background:#171f2b;padding:7px 0}
 #map{display:none;position:absolute;right:1.55vw;top:calc(2.4vh + 65px);width:min(235px,25vw,33vh);background:#121c29e8;border:1px solid #ffffff36;border-radius:14px;box-shadow:0 6px 21px #10182329;pointer-events:none}
@@ -67,7 +68,7 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--heat)}
 @media(max-width:1050px){header{flex-wrap:wrap}#map{top:calc(2.4vh + 80px)}}
 @media(max-width:800px){header{justify-content:center}#map{top:114px;width:min(190px,29vw)}}
 </style>
-<canvas></canvas><header><div class="cluster" id="topLeft"><svg id="badge" viewBox="0 0 40 30"><path d="M0 26L14 3l6 10-4 6-2-4-7 11zm12 0L27 1l13 25H24l-3-6h9l-3-6-8 12z"/></svg><h1>知行驾校<small>科目二  /  训练场</small></h1><select id="license"><option>C2 自动挡</option><option>C1 手动挡</option></select><select id="track"><option>单项练习</option><option>全场连练</option><option>拉力赛段 8 km</option></select><select id="item"></select><button id="exam">模拟考试</button></div><div class="tools"><button id="camera">驾驶室 C</button><button id="env">春 · 晴</button><button id="adjust">座椅与后视镜</button><button id="device">输入设置</button></div></header>
+<canvas></canvas><header><div class="cluster" id="topLeft"><svg id="badge" viewBox="0 0 40 30"><path d="M0 26L14 3l6 10-4 6-2-4-7 11zm12 0L27 1l13 25H24l-3-6h9l-3-6-8 12z"/></svg><h1>iKun驾校<small>科目二  /  训练场</small></h1><select id="license"><option>C2 自动挡</option><option>C1 手动挡</option></select><select id="track"><option>单项练习</option><option>全场连练</option><option>拉力赛段 8 km</option></select><select id="item"></select><button id="exam">模拟考试</button></div><div class="tools"><button id="camera">驾驶室 C</button><button id="env">春 · 晴</button><button id="adjust">座椅与后视镜</button><button id="device">输入设置</button></div></header>
 <svg id="map" viewBox="-53 -45 94 69" aria-label="全场路线 · 北朝上"></svg><button hidden id="ffStop">F8 停止力反馈</button><div id="guide"><b id="title"></b><div id="task"></div><div id="status"></div><div id="result"></div><div id="log"></div></div>
 <div id="toast"></div>
 <footer><div class="cluster" id="drive"><div class="speedbox"><strong id="speed">0.0</strong><span>km/h</span></div><div class="row" id="gear"></div><button id="left">◀ 左灯</button><button id="right">右灯 ▶</button><button id="park">手刹</button></div>

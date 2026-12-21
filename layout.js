@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {tr} from './i18n.js'
 const H=Math.PI/2
 // Each exercise keeps its own surveyed lines. Columns map right and rear
 // into the yard's east/south axes, including the two mirrored turns.
@@ -16,10 +17,10 @@ export const layouts=[
 }))
 export function approach(i,{x,z,a},manual){
  switch(i){
- case 1:return x>=-21&&x<6&&Math.abs(z-15)<2.5&&Math.sin(a)<-.65?'':'向南行驶，左转进入侧方停车道'
- case 3:return x>15&&Math.abs(z-14.55)<2.2&&Math.sin(a)<-.65?'':'继续直行，准备左转'
- case 2:return z<-.3&&Math.abs(x-28.65)<2&&Math.cos(a)>.65?'':'直行进入曲线，先左后右'
- case 4:return x<5&&Math.sin(a)>.6&&(Math.abs(z+35)<=1.85||(!manual&&Math.abs(z+26)<=1.85))?'':manual?'直行至 C1 路口，左转上坡':'左转走 C2 平道，或至下一路口上坡'
+ case 1:return x>=-21&&x<6&&Math.abs(z-15)<2.5&&Math.sin(a)<-.65?'':tr('向南行驶，左转进入侧方停车道')
+ case 3:return x>15&&Math.abs(z-14.55)<2.2&&Math.sin(a)<-.65?'':tr('继续直行，准备左转')
+ case 2:return z<-.3&&Math.abs(x-28.65)<2&&Math.cos(a)>.65?'':tr('直行进入曲线，先左后右')
+ case 4:return x<5&&Math.sin(a)>.6&&(Math.abs(z+35)<=1.85||(!manual&&Math.abs(z+26)<=1.85))?'':tr(manual?'直行至 C1 路口，左转上坡':'左转走 C2 平道，或至下一路口上坡')
  }
 }
 export function nav(el,stages,manual){
@@ -29,8 +30,8 @@ export function nav(el,stages,manual){
  el.innerHTML='<g stroke="#8293a5" stroke-width="3.1" stroke-linecap="round" fill="none">'+
  lanes.map((d,i)=>'<path id="leg'+i+'" d="'+d+'"/>').join('')+
  (manual?'':'<path id="flat" d="M9 -19 Q9 -26 2 -26 H-45"/>')+
- '</g><g fill="#e2ecf6" font-size="5" font-weight="bold"><text x="-33" y="-2">倒</text><text x="-11" y="11">侧</text><text x="31" y="11">直</text><text x="20" y="-17">曲</text><text x="-27" y="-37">C1 坡道</text>'+
- (manual?'':'<text x="-27" y="-19">C2 平道</text>')+
+ '</g><g fill="#e2ecf6" font-size="5" font-weight="bold"><text x="-33" y="-2">'+tr('倒')+'</text><text x="-11" y="11">'+tr('侧')+'</text><text x="31" y="11">'+tr('直')+'</text><text x="20" y="-17">'+tr('曲')+'</text><text x="-27" y="-37">'+tr('C1 坡道')+'</text>'+
+ (manual?'':'<text x="-27" y="-19">'+tr('C2 平道')+'</text>')+
  '</g><path id="location" d="M0 -4.1 L3 3 L0 2 L-3 3Z" fill="#6ffff0" stroke="#092535" stroke-width=".8"/>'
  return (s,item)=>{
   for(let i of route)el.querySelector('#leg'+i).setAttribute('stroke',i===item?'#ffb75c':route.indexOf(i)<route.indexOf(item)?'#569e97':'#8293a5')

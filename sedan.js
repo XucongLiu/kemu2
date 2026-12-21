@@ -77,7 +77,7 @@ export function sedan({scene,mesh,group,box,tex,reflection,glass,dir}){
   const livery=tex(1024,176,c=>{
    c.fillStyle='#ed8825';c.fillRect(0,0,1024,176);c.fillStyle='#123645';c.fillRect(0,130,1024,46)
    for(let i=0;i<5;i++){c.beginPath();c.moveTo(i*78+32,130);c.lineTo(i*78+140,0);c.lineTo(i*78+165,0);c.lineTo(i*78+57,130);c.fill()}
-   c.font='900 96px Microsoft YaHei';c.fillText('知行驾校',502,101)
+   c.font='900 96px Microsoft YaHei';c.fillText('iKun驾校',502,101)
   })
   display(outside,side*.858,.627,-.022,1.73,.218,livery).rotation.y=side*PI/2
   for(let z of [-1.35,1.26])box(outside,0xeb8727,.851*side,.749,z,.01,.054,.723)
@@ -213,7 +213,7 @@ export function sedan({scene,mesh,group,box,tex,reflection,glass,dir}){
  }
  const displayMap=tex(512,278,c=>{
   c.fillStyle='#101e2b';c.fillRect(0,0,512,278)
-  c.fillStyle='#ffae52';c.font='bold 30px Microsoft YaHei';c.fillText('知行  /  驾驶训练',24,51)
+  c.fillStyle='#ffae52';c.font='bold 30px Microsoft YaHei';c.fillText('iKun  /  驾驶训练',24,51)
   c.fillStyle='#f8eddc';c.font='bold 62px Arial';c.fillText('VA3',24,142)
   c.font='25px Microsoft YaHei';c.fillText('安全带  ·  后视镜  ·  挡位',24,246)
   c.fillStyle='#62d1c9';for(let j=0;j<21;j++)c.fillRect(226+j*12,154,6,-21-37*(1+sin(j*1.94)))

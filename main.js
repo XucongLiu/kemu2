@@ -1,3 +1,7 @@
+import {tr,lang,applyDom,setLang,addTranslations} from './i18n.js'
+import {createMenu,MENU_EN} from './menu.js'
+import {createTutorial,TUTORIAL_EN} from './tutorial.js'
+import {suspension,setSuspension} from './suspension.js'
 import {acoustics} from './audio.js'
 import {surfaces} from './surface.js'
 import {steeringFeel} from './feedback.js'
@@ -32,7 +36,7 @@ const {road,reflection,dir,yard,weather,stage,rallyWeather,sky}=valley({scene,re
 const L=4.501,W=1.704,wb=2.604,front=2.2505,rear=1.25,half=W/2,turnR=Math.sqrt(5.65**2-wb**2)-.73,maxSteer=atan(wb/turnR)
 const names=['倒车入库','侧方停车','曲线行驶','直角转弯','坡道定点停车和起步']
 const whole=group(),course=[]
-let rally=false,stageWorld=null,lap={},full=false,entering=false,updateNav,field,lines=[],item=0,stages=[],state={},mode=0,exam=false,score=100,phase=0,elapsed=0,started=false,done=false,errors=new Set(),guide='',stopTime=0,wasMoving=false,signal=0,park=false,engine=true,gear='P',manual=false
+let rally=false,stageWorld=null,lap={},full=false,entering=false,updateNav,field,lines=[],item=0,stages=[],state={},mode=0,exam=false,score=100,phase=0,elapsed=0,started=false,done=false,errors=new Set(),guide='',stopTime=0,wasMoving=false,signal=0,park=false,engine=true,gear='P',manual=false,resultFn=null
 const start=[[9,-3.35,-PI/2],[7,-1.3,-PI/2],[0,6,0],[-.65,7,0],[.55,5,0]]
 const slope=z=>z>=1.5?0:z>=-1.5?(1.5-z)**2/60:z>=-18.5?-z*.1:z>=-21.5?2-(21.5+z)**2/60:2
 const hill=z=>slope(full&&z< -22?-44-z:z)
@@ -188,7 +192,7 @@ function controls(){
  $('sliders').innerHTML=''
  ;['视点高度','座椅前后','垂直视角','左镜外偏','左镜下倾','右镜外偏','右镜下倾','中央镜左右','中央镜下倾'].forEach((name,i)=>{
   let label=document.createElement('label')
-  label.innerHTML=name+'<input type="range" min="'+[105,-15,48,0,0,0,0,-24,-8][i]+'" max="'+[136,18,85,40,44,40,44,24,24][i]+'" value="'+view[i]+'"><b>'+view[i]+'</b>'
+  label.innerHTML=tr(name)+'<input type="range" min="'+[105,-15,48,0,0,0,0,-24,-8][i]+'" max="'+[136,18,85,40,44,40,44,24,24][i]+'" value="'+view[i]+'"><b>'+view[i]+'</b>'
   label.querySelector('input').oninput=e=>{view[i]=+e.target.value;label.lastChild.textContent=view[i];save('view',view)}
   $('sliders').append(label)
  })
@@ -263,7 +267,7 @@ const ground=surfaces({scene,tex,height,random}),audio=acoustics()
 let season=read('season',0),night=read('night',false)
 function climate(){
  if(!rally)weather(season,night)
- $('env').textContent=(rally?ZONES[lap.zone||0].name:['春 · 晴','夏 · 雨','秋 · 叶','冬 · 雪'][season])+(night?' ☾':'')
+ $('env').textContent=tr(rally?ZONES[lap.zone||0].name:['春 · 晴','夏 · 雨','秋 · 叶','冬 · 雪'][season])+(night?' ☾':'')
  $('night').checked=night
  Array.from($('seasons').children).forEach((b,i)=>{
   b.classList.toggle('active',i===season)
@@ -285,15 +289,16 @@ $('clearRubber').onclick=()=>{ground.clear();rendered=''}
 function pause(){
  force.off()
  paused=!paused;keys.clear()
- $('toast').textContent=paused?'已暂停 · Esc 或选项键继续':''
+ $('toast').textContent=paused?tr('已暂停 · Esc 或选项键继续'):''
 }
 function wheelAction(k){
- if(k==='8'){if(full&&done){reset();return}if(done&&!paused&&(!exam||score>=80))$('next').click();else pause();return}
+ if(menu.isOpen()){if(k==='8'&&!menuScene)resumeGame();return}
+ if(k==='8'){if(full&&done){reset();return}if(done&&!paused&&(!exam||score>=80))$('next').click();else{pause();if(paused){$('toast').textContent='';menu.showPause()}else menu.hide()}return}
  if(paused)return
  if(k==='1'||k==='2')shift(k==='1'?-1:1)
  else if(k==='3')$('camera').click()
  else if(k==='4'){if(!rally)$('park').click()}
- else if(k==='5'){if(manual){engine=true;notice('启动发动机')}else select('R')}
+ else if(k==='5'){if(manual){engine=true;notice(tr('启动发动机'))}else select('R')}
  else if(k==='6'&&!manual)select('D')
  else if(k==='9'||k==='10')$(k==='9'?'right':'left').click()
  else if(k==='restart'){if(rally)checkpoint();else $('restart').click()}
@@ -301,7 +306,7 @@ function wheelAction(k){
  else if(k==='HD'){look=tilt=focus=0;orbit=.43;orbitY=2.23}
  else if(k.startsWith('H')){
   const next={HL:1,HR:3,HU:2}[k];focus=focus===next?0:next
-  if(mode){mode=0;$('camera').textContent='驾驶室 C'}
+  if(mode){mode=0;$('camera').textContent=tr('驾驶室 C')}
  }else if(['11','12','24','25'].includes(k)||(+k>=14&&+k<=21)){
   notice(wheel.adjust(k,view));controls()
  }
@@ -325,10 +330,10 @@ function change(){
 function cfgKey(){return 'cal'+src.selectedIndex+(idx.options[idx.selectedIndex]?.text||'')}
 function idle(){
  conf=read(cfgKey(),{axis:[0,1,5],base:[0,1,1],end:[1,-1,-1],inv:false,valid:false,up:1,down:0})
- $('axes').innerHTML='';$('range').textContent='采集满舵与踏板行程'
+ $('axes').innerHTML='';$('range').textContent=tr('采集满舵与踏板行程')
  for(let [i,name] of ['转向','油门','制动'].entries()){
   const l=document.createElement('label')
-  l.innerHTML=name+'<select>'+Array.from({length:16},(_,n)=>'<option>轴 '+n+'</option>').join('')+'</select><meter min="-1" max="1"></meter>'+(i?'':'<span><input type="checkbox">反转</span>')
+  l.innerHTML=tr(name)+'<select>'+Array.from({length:16},(_,n)=>'<option>'+tr('轴 {n}',{n})+'</option>').join('')+'</select><meter min="-1" max="1"></meter>'+(i?'':'<span><input type="checkbox">'+tr('反转')+'</span>')
   const select=l.querySelector('select');select.selectedIndex=conf.axis[i]
   select.onchange=()=>{conf.axis[i]=select.selectedIndex;conf.valid=false;conf.zero=false}
   if(!i){let input=l.querySelector('input');input.checked=conf.inv;input.onchange=()=>{conf.inv=input.checked;save(cfgKey(),conf)}}
@@ -341,7 +346,7 @@ src.onchange=()=>{idx.innerHTML='';change()};idx.onchange=change
 let pad=null,raw=[],wizard=null
 const wiz=$('wizard')
 function beginWizard(){
- if(!pad||src.selectedIndex<2)return alert('请先连接并选择方向盘。')
+ if(!pad||src.selectedIndex<2)return alert(tr('请先连接并选择方向盘。'))
  wizard={axis:[],end:[],base:Array.from(pad.axes),waiting:false}
  conf.valid=false;capture=false
 }
@@ -350,31 +355,31 @@ function detect(){
  if(!pad||!wizard)return
  const w=wizard,i=w.axis.length
  if(w.waiting){
-  wiz.textContent='请回正方向盘并松开踏板'
+  wiz.textContent=tr('请回正方向盘并松开踏板')
   if(pad.axes.some((x,j)=>abs(x-w.base[j])>.12))return
   if(i===3){
    conf={...conf,axis:w.axis,base:w.axis.map(j=>w.base[j]),end:w.end,inv:w.end[0]<w.base[w.axis[0]],valid:true,zero:true}
-   save(cfgKey(),conf);wizard=null;idle();wiz.textContent='自动识别完成 · 重新标定';return
+   save(cfgKey(),conf);wizard=null;idle();wiz.textContent=tr('自动识别完成 · 重新标定');return
   }
   w.waiting=false
  }
- wiz.textContent=['向右打满方向盘，再回正','踩到底并松开油门','踩到底并松开制动'][i]
+ wiz.textContent=tr(['向右打满方向盘，再回正','踩到底并松开油门','踩到底并松开制动'][i])
  let j=pad.axes.findIndex((x,n)=>!w.axis.includes(n)&&abs(x-w.base[n])>(i?1.5:.85))
  if(j>=0){w.axis.push(j);w.end.push(w.base[j]<pad.axes[j]?1:-1);w.waiting=true}
 }
-dialog.onclose=()=>{wizard=null;wiz.textContent='自动识别 · 回正并松开踏板后点击'}
+dialog.onclose=()=>{wizard=null;wiz.textContent=tr('自动识别 · 回正并松开踏板后点击')}
 
 $('zero').onclick=()=>{
- if(!pad||new Set(conf.axis).size!==3||raw.some(x=>!Number.isFinite(x)))return alert('请先连接设备，并选择三个不同的有效轴。')
- conf.base=[...raw];conf.end=[...raw];conf.zero=true;conf.valid=false;capture=false;$('range').textContent='采集满舵与踏板行程'
+ if(!pad||new Set(conf.axis).size!==3||raw.some(x=>!Number.isFinite(x)))return alert(tr('请先连接设备，并选择三个不同的有效轴。'))
+ conf.base=[...raw];conf.end=[...raw];conf.zero=true;conf.valid=false;capture=false;$('range').textContent=tr('采集满舵与踏板行程')
 }
 $('range').onclick=()=>{
- if(!conf.zero)return alert('请先记录零位。')
+ if(!conf.zero)return alert(tr('请先记录零位。'))
  if(capture){
-  if(conf.end.some((x,i)=>abs(x-conf.base[i])<.25))return alert('三个轴均需产生明显变化，请继续转动和踩踏。')
+  if(conf.end.some((x,i)=>abs(x-conf.base[i])<.25))return alert(tr('三个轴均需产生明显变化，请继续转动和踩踏。'))
   conf.valid=true;save(cfgKey(),conf)
  }
- capture=!capture;$('range').textContent=capture?'保存标定':'采集满舵与踏板行程'
+ capture=!capture;$('range').textContent=tr(capture?'保存标定':'采集满舵与踏板行程')
 }
 function inputs(){
  const n=src.selectedIndex,list=n===2?(performance.now()-latest<500?devices:[]):n?Array.from(navigator.getGamepads?.()||[]).filter(Boolean):[]
@@ -384,8 +389,8 @@ function inputs(){
  pad=list[idx.selectedIndex];raw=conf.axis.map(i=>pad?.axes[i])
  if(capture&&pad)raw.forEach((v,i)=>{if(abs(v-conf.base[i])>abs(conf.end[i]-conf.base[i]))conf.end[i]=v})
  if(dialog.open){detect();
-  $('feed').textContent=!n?'键盘模式':!pad?(n===2&&!local?'请从 Start-Wheel.cmd 启动方向盘连接器':'未检测到设备，请按一下设备按钮'):n===1?'标准手柄':capture?'正在采集，请打满左右方向并分别踩下两踏板':conf.valid?'已标定':conf.zero?'已记录零位，请采集行程':'请完成标定后行驶'
-  $('raw').textContent=pad?pad.axes.map((x,i)=>i+': '+x.toFixed(2)).join('  ')+'  按键 '+Array.from(pad.buttons,(b,i)=>button(b)>.5?i+1:'').join(' '):''
+  $('feed').textContent=tr(!n?'键盘模式':!pad?(n===2&&!local?'请从 Start-Wheel.cmd 启动方向盘连接器':'未检测到设备，请按一下设备按钮'):n===1?'标准手柄':capture?'正在采集，请打满左右方向并分别踩下两踏板':conf.valid?'已标定':conf.zero?'已记录零位，请采集行程':'请完成标定后行驶')
+  $('raw').textContent=pad?pad.axes.map((x,i)=>i+': '+x.toFixed(2)).join('  ')+'  '+tr('按键')+' '+Array.from(pad.buttons,(b,i)=>button(b)>.5?i+1:'').join(' '):''
   $('axes').querySelectorAll('meter').forEach((m,i)=>m.value=raw[i]??0)
  }
  block=n>0&&(!pad||n>1&&(!conf.valid||raw.some(x=>!Number.isFinite(x))))
@@ -420,9 +425,9 @@ function warn(t){warning=t;until=performance.now()+2400}
 function gears(){return manual?['R','N','1','2','3','4','5']:['P','R','N','D']}
 function select(g){
  if(block||!g||gear===g)return
- if(rally){if((g==='R'||gear==='R'||g==='P')&&abs(state.v)>1)return warn('请先停车');gear=g;return}
- if(abs(state.v)>.14&&(!manual||g==='R'||gear==='R'))return warn('请先将车辆停稳')
- if(manual?clutch<.8:brake<.15&&!keys.has('s')&&!keys.has('arrowdown'))return warn(manual?'按住 Shift 踩离合换挡':'踩住制动 S 再换挡')
+ if(rally){if((g==='R'||gear==='R'||g==='P')&&abs(state.v)>1)return warn(tr('请先停车'));gear=g;return}
+ if(abs(state.v)>.14&&(!manual||g==='R'||gear==='R'))return warn(tr('请先将车辆停稳'))
+ if(manual?clutch<.8:brake<.15&&!keys.has('s')&&!keys.has('arrowdown'))return warn(tr(manual?'按住 Shift 踩离合换挡':'踩住制动 S 再换挡'))
  gear=g
 }
 function shift(d){select(gears()[gears().indexOf(gear)+d])}
@@ -446,13 +451,13 @@ function reset(fresh=true){
  started=done=park=wasMoving=false;focus=phase=elapsed=signal=stopTime=look=tilt=until=0;engine=true
  gear=rally?(manual?'1':'D'):manual?'N':'P';keys.clear();errors.clear();build();ground.reset(full,item,stages);ground.setSeason(rally?0:season);climate()
  $('gear').replaceChildren(...gears().map(g=>{let b=document.createElement('button');b.textContent=g;b.onclick=()=>select(g);return b}))
- $('title').textContent=rally?'知行拉力 · 山麓赛段':full?'全场连练  /  01  倒车入库':(exam?'模拟考试':'自由练习')+'  /  '+names[item];$('result').textContent=''
+ $('title').textContent=rally?tr('iKun拉力 · 山麓赛段'):full?tr('全场连练  /  0{n}  {name}',{n:1,name:tr(names[0])}):tr('{mode}  /  {name}',{mode:tr(exam?'模拟考试':'自由练习'),name:tr(names[item])});resultFn=null;$('result').textContent=''
  $('item').hidden=$('next').hidden=$('exam').hidden=full||rally;$('track').selectedIndex=rally?2:Number(full)
- $('item').selectedIndex=item;$('exam').classList.toggle('active',exam);$('exam').textContent=exam?'退出考试':'模拟考试'
+ $('item').selectedIndex=item;$('exam').classList.toggle('active',exam);$('exam').textContent=tr(exam?'退出考试':'模拟考试')
 }
 function license(){
  manual=$('license').selectedIndex===1
- $('item').replaceChildren(...names.slice(0,manual?5:4).map(n=>new Option(n)))
+ $('item').replaceChildren(...names.slice(0,manual?5:4).map(n=>new Option(tr(n))))
  item=0;exam=false;reset()
 }
 $('track').onchange=()=>{full=$('track').selectedIndex===1;rally=$('track').selectedIndex===2;license()}
@@ -461,12 +466,12 @@ $('restart').onclick=()=>{if(exam)item=0;reset()}
 $('exam').onclick=()=>{exam=!exam;item=0;reset()}
 $('next').onclick=()=>{
  if(full)return
- if(exam&&(!done||score<80))return warn('请先通过当前项目')
+ if(exam&&(!done||score<80))return warn(tr('请先通过当前项目'))
  if(++item>=(manual?5:4)){item=0;exam=false;reset()}else reset(!exam)
 }
 $('park').onclick=()=>park=!park
 $('left').onclick=()=>signal=signal===1?0:1;$('right').onclick=()=>signal=signal===-1?0:-1
-$('camera').onclick=()=>{$('camera').textContent=['驾驶室 C','跟车 C','俯视 C'][mode=(mode+1)%3]}
+$('camera').onclick=()=>{$('camera').textContent=tr(['驾驶室 C','跟车 C','俯视 C'][mode=(mode+1)%3])}
 function settings(dev){
  force.off();document.body.classList.remove('minimal')
  $('inputs').hidden=dev!==true;$('views').hidden=dev!==false;$('conditions').hidden=dev!=='env'
@@ -480,7 +485,7 @@ onkeydown=e=>{
  keys.add(k);if(e.repeat)return
  if(rally&&(k===' '||k==='r')){if(k==='r')checkpoint();return}
  let id={c:'camera',q:'left',e:'right',r:'restart',' ':'park'}[k];if(id)$(id).click()
- if(k==='escape')pause()
+ if(k==='escape'){if(!paused)pause();$('toast').textContent='';menu.showPause()}
  if(k==='h')document.body.classList.toggle('minimal')
  if(k==='i'&&(gear==='N'||clutch))engine=true
  if(manual){if(/^[0-5]$/.test(k)||k==='b')select(k==='b'?'R':k==='0'?'N':k)}
@@ -492,8 +497,8 @@ function step(dt){
  const s=state
  if(rally)return rallyStep(dt)
  const stalled=dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,steer,pad,park,engine,height})
- if(stalled){engine=false;warn('发动机熄火，踩离合按 I 点火');penalty('熄火',10)}
- if(abs(s.x)>(full?51:29)||s.z< (full?-45:-42)||s.z>(full?21:18)){park=true;warn('已离开训练区域，请按 R 重练')}
+ if(stalled){engine=false;warn(tr('发动机熄火，踩离合按 I 点火'));penalty('熄火',10)}
+ if(abs(s.x)>(full?51:29)||s.z< (full?-45:-42)||s.z>(full?21:18)){park=true;warn(tr('已离开训练区域，请按 R 重练'))}
  judge(dt)
 }
 const soundOf={asphalt:'asphalt',wet:'wet',gravel:'gravel',snow:'snow',grass:'gravel'}
@@ -526,7 +531,7 @@ function rallyStep(dt){
  rallyDynamics(s,dt,{wb,maxSteer,manual,gear,gas,brake,steer,handbrake:hand?1:0,wheelDevice:auto||src.selectedIndex>1&&!!pad,engine,height,surface:(x,z)=>w.surfaceAt(x,z,lap.i)})
  if(w.collide(s.x,s.z,1.05)){
   s.x=lastX;s.z=lastZ;s.v*=-.2;s.vy=0;s.r=0
-  if(performance.now()>until-1600){lap.hits++;warn('撞上障碍物')}
+  if(performance.now()>until-1600){lap.hits++;warn(tr('撞上障碍物'))}
  }
  const loc=w.locate(s.x,s.z,lap.i),L=w.length
  lap.i=loc.i
@@ -540,18 +545,19 @@ function rallyStep(dt){
   while(lap.gate<3&&lap.dist>=gates[lap.gate+1]){
    lap.gate++;lap.splits.push(lap.time)
    const b=lap.bestSplits[lap.gate-1]
-   notice(ZONES[lap.gate].title+'  ·  '+clock(lap.time)+(b?'  ('+(lap.time<b?'−':'+')+abs(lap.time-b).toFixed(1)+')':''))
+   notice(tr(ZONES[lap.gate].title)+'  ·  '+clock(lap.time)+(b?'  ('+(lap.time<b?'−':'+')+abs(lap.time-b).toFixed(1)+')':''))
   }
   if(lap.dist>=L){
    done=true;lap.running=false
    const t=lap.time,best=lap.best
    if(!best||t<best){save('rallyBest',t);save('rallySplits',lap.splits);lap.best=t}
-   $('result').textContent='完赛 · '+clock(t)+(best?(t<best?'  ·  新纪录！':'  ·  最佳 '+clock(best)):'  ·  首次完赛')+'  ·  按 R 重跑'
+   resultFn=()=>{const detail=best?(t<best?tr('新纪录！'):tr('最佳 {time}',{time:clock(best)})):tr('首次完赛');return tr('完赛 · {time}  ·  {detail}  ·  按 R 重跑',{time:clock(t),detail})}
+   $('result').textContent=resultFn()
   }
  }
  const zone=w.zoneAt(lap.s)
  if(zone!==lap.zone){lap.zone=zone;ground.setSeason(zone);climate()}
- if(abs(loc.lateral)>38)warn('已偏离赛道 · 按 R 回到检查点')
+ if(abs(loc.lateral)>38)warn(tr('已偏离赛道 · 按 R 回到检查点'))
 }
 // R on the stage: back onto the road at the last gate passed (or the start); the clock keeps running.
 function checkpoint(){
@@ -560,13 +566,13 @@ function checkpoint(){
  const w=stageWorld,s=w.zoneStarts[lap.gate]+(lap.gate?8:6),[x,z,a]=w.pose(s)
  Object.assign(state,{x,z,a,v:0,vy:0,r:0,k:0,wheel:0});state.chassis=rallyChassis()
  lap.i=-1;lap.s=s;lap.dist=s;if(lap.running)lap.time+=5
- notice(lap.running?'回到检查点 · 罚时 5 秒':'回到起点')
+ notice(tr(lap.running?'回到检查点 · 罚时 5 秒':'回到起点'))
 }
 function penalty(msg,n){
  if(done||errors.has(msg))return
  errors.add(msg);score=max(0,score-n)
- const p=document.createElement('div');p.textContent=msg+'  −'+n+' 分';$('log').prepend(p)
- if(exam&&score<80){done=true;park=true;$('result').textContent='本次未通过 · 按 R 重新考试'}
+ const p=document.createElement('div');p.dataset.msg=msg;p.dataset.n=n;p.textContent=tr('{msg}  −{n} 分',{msg:tr(msg),n});$('log').prepend(p)
+ if(exam&&score<80){done=true;park=true;resultFn=()=>tr('本次未通过 · 按 R 重新考试');$('result').textContent=resultFn()}
 }
 function judge(dt){
  if(done)return
@@ -646,41 +652,115 @@ function judge(dt){
  if(end&&full){
   item=route[route.indexOf(item)+1];lines=course[item]
   phase=elapsed=stopTime=0;started=wasMoving=false;entering=true;errors.clear()
-  $('title').textContent='全场连练  /  0'+(route.indexOf(item)+1)+'  '+(item===4&&!manual?'终点区':names[item])
-  notice('项目完成 · '+score+' 分')
+  $('title').textContent=tr('全场连练  /  0{n}  {name}',{n:route.indexOf(item)+1,name:tr(item===4&&!manual?'终点区':names[item])})
+  notice(tr('项目完成 · {score} 分',{score}))
   return
  }
- if(end&&!done){done=true;park=true;$('result').textContent=exam&&item===(manual?4:3)?'模拟考试结束 · '+score+' 分':'项目完成 · '+score+' 分，点击下一项'}
+ if(end&&!done){done=true;park=true;resultFn=()=>exam&&item===(manual?4:3)?tr('模拟考试结束 · {score} 分',{score}):tr('项目完成 · {score} 分，点击下一项',{score});$('result').textContent=resultFn()}
 }
 function finish(){
  done=park=true;guide='已抵达终点'
- $('result').textContent='全场完成 · '+score+' 分 · 按 R 再练'
+ resultFn=()=>tr('全场完成 · {score} 分 · 按 R 再练',{score})
+ $('result').textContent=resultFn()
 }
 function hud(){
  if(full)updateNav(state,item)
  if(rally)rallyNav?.(state)
  if(!paused&&now()>noticeUntil)$('toast').textContent=''
- $('help').hidden=started||gear!=='P';$('help').textContent=src.selectedIndex>1?'○ 倒挡　× 前进　□ 手刹　△ 视角':src.selectedIndex===1?'LB / RB 换挡　A 手刹　Y 视角':'W / S 油门制动　A / D 转向　Q / E 灯'
+ $('help').hidden=started||gear!=='P';$('help').textContent=tr(src.selectedIndex>1?'○ 倒挡　× 前进　□ 手刹　△ 视角':src.selectedIndex===1?'LB / RB 换挡　A 手刹　Y 视角':'W / S 油门制动　A / D 转向　Q / E 灯')
  $('speed').textContent=(abs(state.v)*3.6).toFixed(1)
  for(let b of $('gear').children)b.classList.toggle('active',b.textContent===gear)
  $('park').classList.toggle('active',park);$('left').classList.toggle('active',signal===1);$('right').classList.toggle('active',signal===-1)
- $('tele').textContent='转向 '+round(-state.wheel*540)+'°  油 '+round(gas*100)+'%  刹 '+round(brake*100)+'%'
+ $('tele').textContent=tr('转向 {steer}°  油 {gas}%  刹 {brake}%',{steer:round(-state.wheel*540),gas:round(gas*100),brake:round(brake*100)})
 
  if(rally){
   const L=stageWorld.length,b=lap.bestSplits
-  $('title').textContent='知行拉力 · 山麓赛段  /  '+ZONES[lap.zone].title
-  $('task').textContent=block?'请打开输入设置，连接设备并标定':performance.now()<until?warning:!lap.running&&!done?'踩油门出发 · 空格 手刹 · R 回检查点':
-   '赛段 '+(lap.gate+1)+' / 4  ·  '+(max(0,lap.dist)/1000).toFixed(2)+' / '+(L/1000).toFixed(2)+' km'
-  $('status').textContent='用时 '+clock(lap.time)+(lap.splits.length?'  ·  分段 '+lap.splits.map((t,i)=>clock(t)+(b[i]?'('+(t<b[i]?'−':'+')+abs(t-b[i]).toFixed(1)+')':'')).join(' '):'')+(lap.best?'  ·  最佳 '+clock(lap.best):'')+'  ·  '+(state.chassis.autoGear>0?'挡位 '+state.chassis.autoGear:gear)
+  $('title').textContent=tr('iKun拉力 · 山麓赛段  /  {zone}',{zone:tr(ZONES[lap.zone].title)})
+  $('task').textContent=block?tr('请打开输入设置，连接设备并标定'):performance.now()<until?warning:!lap.running&&!done?tr('踩油门出发 · 空格 手刹 · R 回检查点'):
+   tr('赛段 {n} / 4',{n:lap.gate+1})+'  ·  '+(max(0,lap.dist)/1000).toFixed(2)+' / '+(L/1000).toFixed(2)+' km'
+  $('status').textContent=tr('用时 {time}',{time:clock(lap.time)})+(lap.splits.length?'  ·  '+tr('分段 {splits}',{splits:lap.splits.map((t,i)=>clock(t)+(b[i]?'('+(t<b[i]?'−':'+')+abs(t-b[i]).toFixed(1)+')':'')).join(' ')}):'')+(lap.best?'  ·  '+tr('最佳 {time}',{time:clock(lap.best)}):'')+'  ·  '+(state.chassis.autoGear>0?tr('挡位 {g}',{g:state.chassis.autoGear}):gear)
   return
  }
- $('task').textContent=block?'请打开输入设置，连接设备并标定':performance.now()<until?warning:!engine?'已熄火 · 踩离合按 I':gear==='P'?(src.selectedIndex>1?'踩住制动，按 ○ 倒挡或 × 前进':src.selectedIndex===1?'踩住制动，按 LB / RB 换挡':'踩住 S 制动，按 2 倒挡或 4 前进挡'):guide
- $('status').textContent=score+' 分  ·  '+elapsed.toFixed(1)+' 秒'+(item<2?' / '+[210,90][item]+' 秒':'')+'  ·  '+(park?'手刹已拉起':src.options[src.selectedIndex].text)
+ $('task').textContent=block?tr('请打开输入设置，连接设备并标定'):performance.now()<until?warning:!engine?tr('已熄火 · 踩离合按 I'):gear==='P'?tr(src.selectedIndex>1?'踩住制动，按 ○ 倒挡或 × 前进':src.selectedIndex===1?'踩住制动，按 LB / RB 换挡':'踩住 S 制动，按 2 倒挡或 4 前进挡'):tr(guide)
+ $('status').textContent=tr('{score} 分  ·  {sec} 秒',{score,sec:elapsed.toFixed(1)})+(item<2?tr(' / {limit} 秒',{limit:[210,90][item]}):'')+'  ·  '+(park?tr('手刹已拉起'):src.options[src.selectedIndex].text)
 }
 let last=0,rendered=''
 if(params.get('track')==='rally')rally=true
 if(params.has('cam'))mode=params.get('cam')==='cine'?3:+params.get('cam')||0
 license()
+function relabel(){
+ const setText=(el,v)=>{if(el.textContent!==v)el.textContent=v}
+ $('title').textContent=rally?tr('iKun拉力 · 山麓赛段  /  {zone}',{zone:tr(ZONES[lap.zone||0].title)}):full?tr('全场连练  /  0{n}  {name}',{n:route.indexOf(item)+1,name:tr(item===4&&!manual?'终点区':names[item])}):tr('{mode}  /  {name}',{mode:tr(exam?'模拟考试':'自由练习'),name:tr(names[item])})
+ setText($('camera'),tr(['驾驶室 C','跟车 C','俯视 C'][mode]||'驾驶室 C'))
+ climate()
+ setText($('exam'),tr(exam?'退出考试':'模拟考试'))
+ const sel=$('item').selectedIndex;$('item').replaceChildren(...names.slice(0,manual?5:4).map(n=>new Option(tr(n))));$('item').selectedIndex=sel
+ setText($('next'),tr('下一项 →'))
+ controls();wheel.draw()
+ Array.from($('axes').children).forEach((l,i)=>{
+  l.firstChild.nodeValue=tr(['转向','油门','制动'][i])
+  Array.from(l.querySelector('select').options).forEach((o,n)=>o.textContent=tr('轴 {n}',{n}))
+  if(!i)l.querySelector('span').lastChild.nodeValue=tr('反转')
+ })
+ setText($('range'),tr(capture?'保存标定':'采集满舵与踏板行程'))
+ if(!wizard)setText(wiz,tr('自动识别 · 回正并松开踏板后点击'))
+ if(full){updateNav=nav($('map'),stages,manual);updateNav(state,item)}
+ for(const p of $('log').children)if(p.dataset.msg)p.textContent=tr('{msg}  −{n} 分',{msg:tr(p.dataset.msg),n:p.dataset.n})
+ if(resultFn)$('result').textContent=resultFn()
+ if(paused)$('toast').textContent=tr('已暂停 · Esc 或选项键继续')
+ if(full&&entering)guide=approach(item,state,manual)
+ hud()
+}
+addEventListener('langchange',relabel)
+document.documentElement.lang=lang==='en'?'en':'zh-CN'
+document.title=tr('iKun驾校 · 科目二模拟训练')
+applyDom(document.body)
+// Front end: title, main menu, pause menu and the beginner tutorial. The game keeps rendering
+// behind the menu, with the camera circling the car.
+addTranslations(MENU_EN);addTranslations(TUTORIAL_EN)
+{const s=read('suspension',null);if(s)setSuspension(s.hz,s.zeta)}
+let menuScene=false
+const menu=createMenu({tr,getLang:()=>lang,setLang,start:play,
+ items:l=>names.slice(0,l==='C1'?5:4),
+ best:()=>{const b=read('rallyBest',null);return b==null?null:clock(b)},
+ getSettings:()=>({spring:suspension.hz,damping:suspension.zeta,volume:+$('volume').value,season,night}),
+ setSettings(p){
+  if(p.spring!=null||p.damping!=null){setSuspension(p.spring??suspension.hz,p.damping??suspension.zeta);save('suspension',{hz:suspension.hz,zeta:suspension.zeta})}
+  if(p.volume!=null){$('volume').value=p.volume;$('volume').oninput()}
+  if(p.season!=null){season=p.season;if(!rally)ground.setSeason(season)}
+  if(p.night!=null)night=!!p.night
+  if(p.season!=null||p.night!=null)climate()
+ },
+ openDialog:k=>settings(k==='inputs'),
+ resume:resumeGame,
+ restart(){menu.hide();if(tutorial.active)play({kind:'tutorial'});else if(rally)reset();else $('restart').click()},
+ toMenu})
+const tutorial=createTutorial({tr,finish(next){
+ tutorial.stop()
+ if(next==='menu')toMenu();else play(next==='rally'?{kind:'rally',license:'C2',demo:false}:{kind:'yard',license:'C2',mode:'single',item:0})
+}})
+function play(cfg){
+ tutorial.stop();menu.hide();menuScene=false;document.body.classList.remove('tutoring','menuopen')
+ auto=false;script=null;cine=null;mode=0;orbit=.43;orbitY=2.23
+ const lesson=cfg.kind==='tutorial'
+ rally=cfg.kind==='rally';full=!rally&&!lesson&&cfg.mode==='full'
+ $('license').selectedIndex=cfg.license==='C1'&&!lesson?1:0
+ $('track').selectedIndex=rally?2:full?1:0
+ license()
+ if(cfg.kind==='yard'&&!full){exam=cfg.mode==='exam';item=exam?0:cfg.item||0;reset()}
+ if(lesson){item=2;reset();document.body.classList.add('tutoring');tutorial.start()}
+ if(rally&&cfg.demo){auto=true;mode=3}
+ relabel()
+}
+function resumeGame(){menu.hide();if(paused)pause();$('toast').textContent=''}
+function toMenu(){
+ tutorial.stop();document.body.classList.remove('tutoring')
+ auto=false;script=null;cine=null
+ if(!paused)pause()
+ $('toast').textContent='';menuScene=true;mode=1
+ menu.showMain()
+}
+if(params.has('menu')||!navigator.webdriver&&![...params.keys()].length){toMenu();menu.showTitle()}
 // Test hook (also used to record the trailer).
 window.kemu={get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
  get mode(){return mode},set mode(v){mode=v;cine=null},set night(v){night=v;climate()},reset,checkpoint,
@@ -752,6 +832,9 @@ function advance(dt,t){
  audio.update(state,active&&document.hasFocus()?+$('volume').value/100:0,skid,engine,!mode,rally?soundOf[groundKind]:season===1?'wet':'asphalt')
  if(rally)rallyWeather(stageWorld.atmosphere(lap.s),night,state.x,height(state.z),state.z)
  hud()
+ document.body.classList.toggle('menuopen',menu.isOpen())
+ if(menuScene)orbit+=delta*.05
+ if(tutorial.active)tutorial.tick({kmh:abs(state.v)*3.6,v:state.v,gear,gas,brake,steer:-steer,mode,signal,handbrake:!!park,paused:paused||dialog.open,dt:delta})
  // Parked cars and paused scenes do not need four identical renders on every animation frame.
  const m=state.chassis
  const stamp=[(rally||season===1||season===3||ground.moving())&&!paused&&!dialog.open?round(t/(rally?8:33)):0,innerWidth,innerHeight,item,mode,view.join(),look,tilt,orbit,orbitY,focus,glance,gear,park,brake>.08,signal,signal&&t%820<410,state.x,state.z,state.a,state.wheel,round(m.rpm),round(m.pitch*10000),round(m.roll*10000),round(m.lift*10000),round(state.v*100)].join('|')

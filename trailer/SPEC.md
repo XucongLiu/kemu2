@@ -26,7 +26,7 @@ SHOTS (trailer seconds, trim into the clip in brackets):
 - 19.5–22.5 snow at night with headlights.
 - 22.5–24.0 snowy pass roadside camera (0.5).
 - 24.0–27.0 high camera over a hairpin. The map panel draws the 8.19 km loop, the counter runs 0 → 8.19 and "8.19 公里 · 四季 · 四种路面" appears.
-- 27.0–33.5 roadside camera at the finish (1.95): the car passes and crosses the finish line at 29.68 s, then the end banner "知行驾校 · Kemu2" and the play-URL pill.
+- 27.0–33.5 roadside camera at the finish (1.95): the car passes and crosses the finish line at 29.68 s, then the end banner "iKun驾校 · Kemu2" and the play-URL pill.
 - Season banners: one per zone, each on that zone's first shot.
 BANNED: dark voids, glow, gradients, fading everything in, corner-docked logo, dimmed footage under titles, a voice-over, anything the game itself does not show.
 QA: check frames 1.5, 3.6, 5.3, 7.2, 9.8, 12, 14.9, 16.5, 20.5, 25.2, 26.8, 30.6 and 33.25 in both frames. Captions must not cover the car. Banners must sit in the sky band. The end block must not hide the car once it has passed the finish line.
