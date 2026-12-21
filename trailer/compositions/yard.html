@@ -1,0 +1,46 @@
+<template>
+  <style>
+    @font-face { font-family: "Noto Sans SC Kemu"; src: url("assets/fonts/noto-sans-sc-kemu.woff2") format("woff2"); font-weight: 100 900; }
+    #root { position: absolute; inset: 0; container-type: size; font-family: "Noto Sans SC Kemu", Inter, sans-serif; color: #fff; }
+    .row { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
+    .banner { position: relative; padding: 26px 56px 24px; text-align: center; }
+    .banner::before, .banner::after { content: ""; position: absolute; left: 0; right: 0; height: 5px; background: rgba(255,255,255,.28); }
+    .banner::before { top: 9px; } .banner::after { bottom: 9px; }
+    .zh { font-weight: 900; letter-spacing: .04em; line-height: 1.15; }
+    .en { font-family: Inter, sans-serif; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; line-height: 1.3; }
+    .panel { background: rgba(18,28,41,.94); border: 1px solid rgba(255,255,255,.09); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+    .seal { border: 9px solid #d23a2a; border-radius: 10px; color: #d23a2a; padding: 10px 26px 12px; text-align: center; background: rgba(255,250,240,.06); }
+    .seal .score { font-weight: 900; font-size: 112px; line-height: 1; letter-spacing: -.02em; }
+    .seal .score span { font-size: 52px; margin-left: 6px; }
+    .seal .pass { font-weight: 900; font-size: 34px; letter-spacing: .3em; margin-top: 4px; }
+    #yard-row { top: 25%; }
+    #yard-panel { padding: 22px 40px 20px; text-align: center; }
+    #yard-zh { font-size: 60px; } #yard-en { font-size: 28px; color: #ffb75c; margin-top: 6px; }
+    #seal-row { top: 46%; justify-content: flex-end; padding-right: 17%; }
+    @container (orientation: portrait) {
+      #yard-row { top: 13%; } #yard-zh { font-size: 64px; }
+      #seal-row { top: 52%; justify-content: center; padding-right: 0; }
+    }
+  </style>
+  <div id="root" data-composition-id="yard">
+    <div class="row" id="yard-row">
+      <div id="yard-panel" class="clip panel" data-start="0.25" data-duration="4.35">
+        <div class="zh" id="yard-zh">科目二 · 倒车入库</div>
+        <div class="en" id="yard-en">China's driving test · reverse parking</div>
+      </div>
+    </div>
+    <div class="row" id="seal-row">
+      <div id="yard-seal" class="clip seal" data-start="3.0" data-duration="1.6">
+        <div class="score">100<span>分</span></div>
+        <div class="pass">合格 PASS</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#yard-panel", { y: -26, clipPath: "inset(0 0 100% 0)" }, { y: 0, clipPath: "inset(0 0 0% 0)", duration: 0.36, ease: "power3.out" }, 0.25);
+    tl.fromTo("#yard-seal", { scale: 2.6, rotation: -24, opacity: 0 }, { scale: 1, rotation: -9, opacity: 1, duration: 0.13, ease: "power4.in" }, 3.0);
+    tl.fromTo("#yard-seal", { scale: 1.06 }, { scale: 1, duration: 0.14, ease: "power2.out", immediateRender: false }, 3.13);
+    window.__timelines["yard"] = tl;
+  </script>
+</template>

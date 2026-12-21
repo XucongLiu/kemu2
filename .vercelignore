@@ -1,0 +1,8 @@
+node_modules
+tests
+tools
+docs/trailer-src
+*.py
+*.cjs
+*.cmd
+requirements.txt

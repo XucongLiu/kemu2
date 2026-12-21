@@ -1,0 +1,97 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>知行驾校 · 科目二模拟训练</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--panel:rgba(22,28,37,.93);--heat:#ffb75c;--light:#fff4de;--line:#ffffff26;--muted:#c1c7d0}
+body{margin:0;background:#313348;color:#fff;font:14px "Microsoft YaHei UI","Microsoft YaHei",sans-serif;overflow:hidden}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer,.row,#guide,.tools,.cluster{display:flex;align-items:center;gap:6px}
+header,footer{position:absolute;left:1.55vw;right:1.55vw;justify-content:space-between;pointer-events:none}
+header{top:2.4vh}footer{bottom:2.5vh;align-items:flex-end}
+.cluster,.tools,#guide{color:var(--light);background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:6px;box-shadow:0 6px 21px #10182329;pointer-events:auto}
+#topLeft{border-left:4px solid var(--heat);padding-left:12px}
+h1{font-size:15px;line-height:1.1;margin:0 9px 0 0;letter-spacing:2px;white-space:nowrap}h1 small{display:block;font:800 9px Arial;color:var(--heat);letter-spacing:1.6px;margin-top:3px}
+#badge{height:27px;width:33px;fill:var(--heat);margin-right:3px}
+button,select{background:#ffffff0b;border:1px solid transparent;color:inherit;font:600 13px "Microsoft YaHei",sans-serif;border-radius:8px;cursor:pointer;padding:9px 11px;transition:background .15s}
+button:hover,select:hover{background:#ffffff21;border-color:var(--line)}
+option{background:#212730;color:white}button.active,button.active:hover,#hide{background:var(--heat);color:#322116}
+#camera:before,#adjust:before,#device:before{color:var(--heat);margin-right:6px}
+#camera:before{content:'◉'}#adjust:before{content:'◩'}#device:before{content:'◈'}
+#guide{position:absolute;left:1.55vw;bottom:calc(2.5vh + 77px);width:min(360px,31vw);padding:14px 17px;display:block;line-height:1.7;background:linear-gradient(112deg,#131b26f7,#202839d9)}
+#title{font-size:12px;color:var(--heat);letter-spacing:1px}
+#task{font-size:15px;font-weight:600;margin:2px 0 7px}
+#status{font:12px "Microsoft YaHei",sans-serif;color:var(--muted)}
+#result,#log,#feed{color:var(--heat)}#log{font-size:12px;max-height:48px;overflow:auto}
+#speed{font:700 29px 'Segoe UI',sans-serif;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.speedbox{display:flex;align-items:baseline;gap:4px;min-width:100px;padding:0 10px 0 6px;border-right:1px solid var(--line)}
+.speedbox span{font-size:11px;color:var(--muted)}
+#gear button{font:700 16px Arial;min-width:32px;padding:9px 8px}
+#gear{gap:2px}
+#drive{flex-wrap:wrap;justify-content:center;max-width:45vw}
+#actions{display:flex;align-items:flex-end;flex-direction:column;gap:9px}
+#tele,#help{font-size:12px;text-shadow:0 1px 5px #000;color:white;background:#101826aa;padding:5px 11px;border-radius:6px;letter-spacing:.3px}
+#help{color:#d7deea}
+#next{color:var(--heat)}
+dialog{background:#171f2b;border:1px solid #ffffff36;color:white;border-radius:18px;padding:24px;width:min(670px,96vw);max-height:90vh;line-height:1.65}
+dialog::backdrop{background:#11172c8f;backdrop-filter:blur(4px)}
+dialog p{font-size:13px;color:#c5ced8}dialog h3{margin:6px 0 12px;color:var(--heat)}
+dialog label{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;margin:9px 0}
+dialog input{accent-color:var(--heat)}dialog input[type=range]{width:49%}
+dialog b{min-width:30px;text-align:right;color:var(--heat)}
+dialog select,dialog button{background:#30394a}#idx{max-width:43%}
+#hide{float:right;position:sticky;top:0;z-index:5}
+#raw{font:13px/1.7 Consolas,monospace;margin:10px 0}
+#binds{display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin:12px 0}
+#binds button{text-align:left;display:flex;justify-content:space-between}
+#binds span{color:var(--heat)}
+#binds .active span{color:inherit}#bindingStatus{color:var(--heat)}
+details{margin-top:14px}summary{cursor:pointer;color:var(--heat)}
+#toast{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);border-radius:15px;background:#1a2131e8;padding:10px 21px;font-weight:bold;color:var(--heat);pointer-events:none}#toast:empty{display:none}
+@media(max-width:1160px){body{font-size:12px}button,select{font-size:12px;padding:8px}#help,#badge{display:none}.cluster,.tools{gap:3px;padding:4px}#drive{max-width:49vw}#task{font-size:13px}#topLeft{padding-left:6px}}
+@media(max-width:940px){h1,#tele,#camera:before,#adjust:before,#device:before{display:none}#guide{width:37vw;bottom:90px;padding:9px}#gear button{min-width:24px;padding:6px}#drive{max-width:55vw}#actions .tools{flex-wrap:wrap;max-width:39vw}#speed{font-size:20px}.speedbox{min-width:68px}#binds{grid-template-columns:1fr}}
+@media(max-height:660px){#guide{bottom:72px;font-size:12px;padding:6px 10px}#task{margin:0;font-size:12px}#help,#tele,#log{display:none}header{top:6px}footer{bottom:7px}}
+
+.minimal header,.minimal footer,.minimal #guide{display:none}
+#settings button.active{background:#ffbf69;color:#252633}
+#bindingStatus{position:sticky;top:0;background:#171f2b;padding:7px 0}
+#map{display:none;position:absolute;right:1.55vw;top:calc(2.4vh + 65px);width:min(235px,25vw,33vh);background:#121c29e8;border:1px solid #ffffff36;border-radius:14px;box-shadow:0 6px 21px #10182329;pointer-events:none}
+.minimal #map{visibility:hidden}
+#conditions{padding-top:2px}
+#seasons{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0}
+#seasons button{padding:14px 0}
+#seasons small{display:block;font-weight:400;margin-top:3px}
+#ffState{color:var(--heat);font-size:13px}
+#force{border-block:1px solid var(--line);margin:14px 0;padding:4px 0 12px}
+#ffStop{position:fixed;top:10vh;left:1.55vw;background:#8b3522;z-index:3}
+#track{color:#ffce8b}
+@media(max-width:1250px){#badge,h1{display:none}header button,header select{padding:8px 6px}}
+@media(max-width:1050px){header{flex-wrap:wrap}#map{top:calc(2.4vh + 80px)}}
+@media(max-width:800px){header{justify-content:center}#map{top:114px;width:min(190px,29vw)}}
+</style>
+<canvas></canvas><header><div class="cluster" id="topLeft"><svg id="badge" viewBox="0 0 40 30"><path d="M0 26L14 3l6 10-4 6-2-4-7 11zm12 0L27 1l13 25H24l-3-6h9l-3-6-8 12z"/></svg><h1>知行驾校<small>科目二  /  训练场</small></h1><select id="license"><option>C2 自动挡</option><option>C1 手动挡</option></select><select id="track"><option>单项练习</option><option>全场连练</option><option>拉力赛段 8 km</option></select><select id="item"></select><button id="exam">模拟考试</button></div><div class="tools"><button id="camera">驾驶室 C</button><button id="env">春 · 晴</button><button id="adjust">座椅与后视镜</button><button id="device">输入设置</button></div></header>
+<svg id="map" viewBox="-53 -45 94 69" aria-label="全场路线 · 北朝上"></svg><button hidden id="ffStop">F8 停止力反馈</button><div id="guide"><b id="title"></b><div id="task"></div><div id="status"></div><div id="result"></div><div id="log"></div></div>
+<div id="toast"></div>
+<footer><div class="cluster" id="drive"><div class="speedbox"><strong id="speed">0.0</strong><span>km/h</span></div><div class="row" id="gear"></div><button id="left">◀ 左灯</button><button id="right">右灯 ▶</button><button id="park">手刹</button></div>
+<div id="actions"><span id="help">W / S 油门制动　A / D 转向　Q / E 转向灯　空格 手刹</span><div class="tools"><span id="tele"></span><button id="restart">重练 R</button><button id="next">下一项 →</button></div></div></footer>
+<dialog id="settings"><button id="hide">完成</button>
+<div id="conditions" hidden><h3>场地环境</h3>
+<div id="seasons"><button>春<small>晴朗</small></button><button>夏<small>降雨</small></button><button>秋<small>落叶</small></button><button>冬<small>飘雪</small></button></div>
+<label>夜间训练 · 自动开启近光灯和尾灯<input type="checkbox" id="night"></label>
+<label>发动机与轮胎声<input type="range" min="0" max="100" step="1" id="volume"><b id="level"></b></label>
+<p>发动机、路面、风声与碎石音效由 ElevenLabs 为本游戏生成，按转速和油门分层混音。轮胎尖叫取自 <a style="color:var(--heat)" target="_blank" rel="noopener noreferrer" href="https://freesound.org/people/audible-edge/sounds/71737/">audible-edge · Chrysler LHS tire squeal 02</a>（CC0）。</p>
+<p>冬季训练道路已清雪。急刹或快速转弯会留下轮胎印。</p><button id="clearRubber">清除胎印</button></div>
+<div id="inputs"><h3>输入设备与标定</h3><select id="source"><option>键盘</option><option>游戏手柄</option><option>方向盘 · Windows 连接器</option><option>方向盘 · 浏览器</option></select> <select id="idx"></select>
+<p id="feed"></p><div id="raw"></div><button id="wizard">自动识别 · 回正并松开踏板后点击</button><div id="axes"></div>
+<div class="row"><button id="zero">记录回正与松开位置</button><button id="range">采集满舵与踏板行程</button></div>
+<p>先选择方向盘、油门和制动轴。方向盘回正、双脚松开后记录零位。再开始采集，打满左右方向并分别踩到底，最后保存。设置会在本机保留。</p>
+<p>手柄：左摇杆转向，RT 油门，LT 刹车，LB/RB 换挡，A 手刹，Y 视角。</p>
+<div id="force"><label>T598P · 力反馈 <input id="ff" type="checkbox" disabled></label>
+<div id="ffState"></div>
+<p>请在驱动中设为 1080°（左右各 540°）。标定后停车、回正，握稳方向盘再勾选。点击完成后生效。F8 立即关闭，切换窗口、暂停、打开设置或重练会解除。</p>
+<label>低速阻力<input id="effort" type="range" min="0" max="100"><b></b></label>
+<label>行驶回正<input id="center" type="range" min="0" max="100"><b></b></label></div>
+<details id="pcPanel"><summary>T598P · PC 按键分配与测试</summary>
+<p>编号对应 PC 模式说明书，从 1 开始。点击一项，再按下方向盘按键即可重新绑定。S 切换编码器颜色，按编码器上方的 P 切换调整对象。方向键放大镜面，再按一次还原。</p>
+<div id="bindingStatus">按下方向盘按键进行测试</div><div id="binds"></div><button id="factory">恢复 PC 默认分配</button></details>
+<p>C2：踩住制动换挡，松刹车缓行。数字 1–4 对应 P、R、N、D。C1：Shift 离合器，0 空挡，1–5 前进挡，B 倒挡，I 点火。按 Esc 暂停，H 精简界面。模拟考试仅作训练参考。</p></div>
+<div id="views"><h3>驾驶位置与镜面调节</h3><p>鼠标拖动驾驶室画面转头，双击回正。三面镜子实时显示车辆后方。单位为厘米和度。</p><div id="sliders"></div><button id="defaults">恢复默认</button></div></dialog>
+<script src="sim.js"></script></html>

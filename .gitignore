@@ -1,0 +1,30 @@
+# Local Python dependencies for the wheel connector (installed from requirements.txt)
+.deps/
+__pycache__/
+*.pyc
+# Archives, old builds and working files
+*.zip
+build-history/
+audio-review/
+swarm_logs/
+node_modules/
+# Third-party manual: copyrighted, not ours to redistribute
+T598_Bundle_User_Manual_EN_Compact.pdf
+# Old engine recording (CC BY-NC 4.0), replaced by ElevenLabs audio
+/idle.mp3
+# Render output
+trailer/out/
+*.log
+
+# Debug builds and trailer working files (re-creatable with trailer/tools)
+sim-debug.js
+sim-debug.js.map
+debug.html
+trailer/capture/
+trailer/assets/footage/
+trailer/renders/
+trailer/.hyperframes/
+trailer/node_modules/
+trailer/.thumbnails/
+trailer/.transcode-cache/
+trailer/.waveform-cache/

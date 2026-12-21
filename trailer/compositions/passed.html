@@ -1,0 +1,52 @@
+<template>
+  <style>
+    @font-face { font-family: "Noto Sans SC Kemu"; src: url("assets/fonts/noto-sans-sc-kemu.woff2") format("woff2"); font-weight: 100 900; }
+    #root { position: absolute; inset: 0; container-type: size; font-family: "Noto Sans SC Kemu", Inter, sans-serif; color: #fff; }
+    .row { position: absolute; left: 0; right: 0; display: flex; justify-content: center; }
+    .banner { position: relative; padding: 26px 56px 24px; text-align: center; }
+    .banner::before, .banner::after { content: ""; position: absolute; left: 0; right: 0; height: 5px; background: rgba(255,255,255,.28); }
+    .banner::before { top: 9px; } .banner::after { bottom: 9px; }
+    .zh { font-weight: 900; letter-spacing: .04em; line-height: 1.15; }
+    .en { font-family: Inter, sans-serif; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; line-height: 1.3; }
+    .panel { background: rgba(18,28,41,.94); border: 1px solid rgba(255,255,255,.09); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+    .seal { border: 9px solid #d23a2a; border-radius: 10px; color: #d23a2a; padding: 10px 26px 12px; text-align: center; background: rgba(255,250,240,.06); }
+    .seal .score { font-weight: 900; font-size: 112px; line-height: 1; letter-spacing: -.02em; }
+    .seal .score span { font-size: 52px; margin-left: 6px; }
+    .seal .pass { font-weight: 900; font-size: 34px; letter-spacing: .3em; margin-top: 4px; }
+    #passed-paper { position: absolute; inset: 0; background: #f3efe6; color: #1b1f24; display: flex; flex-direction: column; justify-content: center; padding: 0 14%; }
+    #passed-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 30px; color: #4a4f57; }
+    #passed-head .en { font-size: 28px; }
+    .rule { height: 3px; background: #1b1f24; margin: 22px 0; }
+    #passed-main { display: flex; align-items: center; justify-content: space-between; }
+    #passed-zh { font-size: 210px; font-weight: 900; letter-spacing: .02em; line-height: 1; }
+    #passed-en { font-family: Inter, sans-serif; font-weight: 900; font-size: 64px; margin-top: 18px; }
+    #passed-seal { transform-origin: 50% 50%; }
+    @container (orientation: portrait) {
+      #passed-paper { padding: 0 8%; }
+      #passed-head { flex-direction: column; gap: 6px; }
+      #passed-main { flex-direction: column; align-items: flex-start; gap: 40px; }
+      #passed-zh { font-size: 190px; }
+    }
+  </style>
+  <div id="root" data-composition-id="passed">
+    <div id="passed-paper" class="clip" data-start="0" data-duration="1.4">
+      <div id="passed-head"><span>科目二 · 成绩</span><span class="en">Test result</span></div>
+      <div class="rule"></div>
+      <div id="passed-main">
+        <div>
+          <div id="passed-zh">考过了。</div>
+          <div id="passed-en">Passed.</div>
+        </div>
+        <div id="passed-seal" class="seal"><div class="score">100<span>分</span></div><div class="pass">合格 PASS</div></div>
+      </div>
+      <div class="rule"></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#passed-zh", { scale: 0.94, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.2, ease: "power3.out" }, 0.04);
+    tl.fromTo("#passed-en", { x: -30, opacity: 0 }, { x: 0, opacity: 1, duration: 0.22, ease: "power3.out" }, 0.18);
+    tl.fromTo("#passed-seal", { rotation: -9 }, { rotation: -9, duration: 0.01 }, 0);
+    window.__timelines["passed"] = tl;
+  </script>
+</template>
