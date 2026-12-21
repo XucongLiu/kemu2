@@ -7,7 +7,7 @@ A browser driving simulator built with three.js. It runs entirely offline from `
 - **科目二 driving-test yard:** practise China's "Subject 2" parking and manoeuvring exam (reverse parking, parallel parking, S-curve, right-angle turn, hill start) with exam scoring, live mirrors and a first-person cabin.
 - **Four-season rally stage (new):** an 8.2 km closed loop through four seasons and four surfaces: spring asphalt, rainy lakeside tarmac, autumn forest gravel, and a snowy mountain pass with hairpins. It has split times, a best time, checkpoints and a minimap.
 
-**Play online:** https://xucongliu.github.io/kemu2/ — rally stage directly: [`?track=rally`](https://xucongliu.github.io/kemu2/?track=rally), autopilot demo: [`?track=rally&auto&cam=cine`](https://xucongliu.github.io/kemu2/?track=rally&auto&cam=cine)
+**Play online:** https://xucongliu.github.io/kemu2/ (mirror: https://kemu2.vercel.app) — rally stage directly: [`?track=rally`](https://xucongliu.github.io/kemu2/?track=rally), autopilot demo: [`?track=rally&auto&cam=cine`](https://xucongliu.github.io/kemu2/?track=rally&auto&cam=cine)
 
 **Trailer:** [16:9](docs/trailer/kemu2-trailer-16x9.mp4) · [9:16](docs/trailer/kemu2-trailer-9x16.mp4). It was made with HyperFrames from frames the game recorded itself (see [`trailer/`](trailer)).
 
@@ -65,7 +65,7 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 - **科目二训练场：** 倒车入库、侧方停车、曲线行驶、直角转弯、坡道定点停车与起步，带考试评分、实时后视镜和驾驶室视角。
 - **四季拉力赛段（新增）：** 8.2 公里闭合赛道，依次穿过四季与四种路面：春 · 花谷柏油、夏 · 湖畔湿滑柏油、秋 · 林间砂石、冬 · 雪岭垭口发卡弯。带分段计时、最佳成绩、检查点和小地图。
 
-**在线试玩：** https://xucongliu.github.io/kemu2/ （直接进入拉力赛段：[`?track=rally`](https://xucongliu.github.io/kemu2/?track=rally)；自动驾驶演示：[`?track=rally&auto&cam=cine`](https://xucongliu.github.io/kemu2/?track=rally&auto&cam=cine)）
+**在线试玩：** https://xucongliu.github.io/kemu2/ （镜像：https://kemu2.vercel.app）（直接进入拉力赛段：[`?track=rally`](https://xucongliu.github.io/kemu2/?track=rally)；自动驾驶演示：[`?track=rally&auto&cam=cine`](https://xucongliu.github.io/kemu2/?track=rally&auto&cam=cine)）
 
 **预告片：** [横屏 16:9](docs/trailer/kemu2-trailer-16x9.mp4) · [竖屏 9:16](docs/trailer/kemu2-trailer-9x16.mp4)。预告片画面由游戏逐帧录制，再用 HyperFrames 剪辑（见 [`trailer/`](trailer)）。
 

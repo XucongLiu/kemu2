@@ -28,3 +28,7 @@ trailer/node_modules/
 trailer/.thumbnails/
 trailer/.transcode-cache/
 trailer/.waveform-cache/
+.vercel
+
+.vercel
+.env*

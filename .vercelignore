@@ -6,3 +6,8 @@ docs/trailer-src
 *.cjs
 *.cmd
 requirements.txt
+trailer
+docs
+*.md
+!README.md
+*.png
