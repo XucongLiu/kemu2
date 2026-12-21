@@ -3,7 +3,7 @@ try{const v=JSON.parse(localStorage.getItem('k2lang'));if(v==='en'||v==='zh')lan
 
 export const EN={
  // Standard terms & static HTML (index.html)
- 'iKun驾校 · 科目二模拟训练':'iKun Driving School · Driving Test Part 2 Simulator',
+ 'iKun驾校 · 科目二、科目三与拉力赛':'iKun Driving School · Yard, Road Test & Rally',
  'iKun驾校':'iKun Driving School',
  '科目二':'Driving Test Part 2',
  '科目二  /  训练场':'Driving Test Part 2  /  Yard',
@@ -343,7 +343,7 @@ export function setLang(l){
  try{localStorage.setItem('k2lang',JSON.stringify(lang))}catch{}
  if(typeof document!=='undefined'){
   document.documentElement.lang=lang==='en'?'en':'zh-CN'
-  document.title=tr('iKun驾校 · 科目二模拟训练')
+  document.title=tr('iKun驾校 · 科目二、科目三与拉力赛')
   if(document.body)applyDom(document.body)
  }
  if(typeof window!=='undefined')window.dispatchEvent(new Event('langchange'))

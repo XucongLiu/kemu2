@@ -1,20 +1,26 @@
-# iKun驾校 · Kemu2 — 科目二驾驶模拟 & 四季拉力赛段
+# iKun驾校 · Kemu2 — 科目二、科目三与八条拉力赛道
 
 **English** · [中文](#中文说明)
 
-A browser driving simulator built with three.js. It runs entirely offline from `index.html`, with no install and no server. It has two parts:
+A browser driving simulator built with three.js. It runs entirely offline from `index.html`, with no install and no server. Choose a mode from the main menu.
 
 - **科目二 driving-test yard:** practise China's "Subject 2" parking and manoeuvring exam (reverse parking, parallel parking, S-curve, right-angle turn, hill start) with exam scoring, live mirrors and a first-person cabin.
-- **Four-season rally stage (new):** an 8.2 km closed loop through four seasons and four surfaces: spring asphalt, rainy lakeside tarmac, autumn forest gravel, and a snowy mountain pass with hairpins. It has split times, a best time, checkpoints and a minimap.
+- **[科目三 road test](https://kemu2.vercel.app/?track=road)** starts with a walkaround and three lighting questions. Then drive 3.3–3.5 km in the coastal city, yield at crossings, turn, overtake, park and exit. Keyboard and mouse or a standard gamepad only.
+- **Rally** offers eight independent circuits of 5.52–6.42 km. Each has four timing sectors, checkpoints, a minimap and its own local record. Autopilot times are excluded.
 
 **Play online:** https://xucongliu.github.io/kemu2/ (mirror: https://kemu2.vercel.app) — rally stage directly: [`?track=rally`](https://xucongliu.github.io/kemu2/?track=rally), autopilot demo: [`?track=rally&auto&cam=cine`](https://xucongliu.github.io/kemu2/?track=rally&auto&cam=cine)
 
 **Trailer:** [16:9](docs/trailer/kemu2-trailer-16x9.mp4) · [9:16](docs/trailer/kemu2-trailer-9x16.mp4). It was made with HyperFrames from frames the game recorded itself (see [`trailer/`](trailer)).
 
-![Autumn gravel on the rally stage](docs/screenshots/rally-zone2.png)
+| Map | Surface | Map | Surface |
+|---|---|---|---|
+| [Redrock Canyon](https://kemu2.vercel.app/?track=rally&biome=0) | Gravel | [Frostpeak Pass](https://kemu2.vercel.app/?track=rally&biome=4) | Snow |
+| [Singing Dunes](https://kemu2.vercel.app/?track=rally&biome=1) | Gravel | [Midnight Skyway](https://kemu2.vercel.app/?track=rally&biome=5) | Wet |
+| [Sunken Grove](https://kemu2.vercel.app/?track=rally&biome=2) | Wet | [Sailboat Coast](https://kemu2.vercel.app/?track=rally&biome=6) | Asphalt |
+| [Crimson Valley](https://kemu2.vercel.app/?track=rally&biome=3) | Asphalt | [Blossom Ridge](https://kemu2.vercel.app/?track=rally&biome=7) | Asphalt |
 
 ## Features
-- Main menu with 科目二, Rally, Beginner tutorial and Settings, a pause menu, and a Chinese / English switch on the menu page.
+- Main menu with 科目二, 科目三, Rally, Beginner tutorial and Settings, a pause menu, and a Chinese / English switch on the menu page.
 - A ten-step beginner tutorial: camera, gears, moving off, steering, stopping, indicators, reversing and parking.
 - Adjustable suspension: spring stiffness (1.0–3.5 Hz) and damping (0.20–1.00), with Comfort, Standard, Sport and Track presets.
 - Cabin view with three real-time mirrors, a chase camera and a top-down view. Day/night with headlights.
@@ -30,12 +36,25 @@ A browser driving simulator built with three.js. It runs entirely offline from `
 | A / D | Steer |
 | Space | Handbrake (held on the rally stage) |
 | 1–4 (C2 auto) | P / R / N / D |
-| C | Camera: cabin → chase → top-down |
+| C | Camera: cabin → chase → orbit → top-down |
 | R | Yard: restart · Rally: back to the last checkpoint (+5 s) |
 | Q / E | Indicators |
 | Esc / H | Pause / minimal HUD |
 
-Pick **拉力赛段 8 km** in the top-left selector to drive the rally stage.
+### Road test controls
+
+Use F or gamepad X at each inspection point. Drag to look or use the right stick. Aim at a control or cycle with Tab / Shift+Tab or D-pad up/down. Click, press F or press X to operate the highlighted part. Confirm a lighting answer with Enter / B. Use the same key to center the view while driving.
+
+| Action | Keyboard | Standard controller |
+|---|---|---|
+| Check left / center / right | Z / V / X | D-pad left / R3 / D-pad right |
+| Indicators | Q / E | Hold D-pad left or right, then X |
+| Ignition / horn | I / J | Focus switch and press X / Back |
+| Lights / high beam / hazards | U / Y / G | Focus control and press X |
+| Manual clutch / shift | Shift + 1–5, 0 neutral, B reverse | Hold L3 and use LB / RB |
+| Adjust seat or mirrors | Arrows and Esc | D-pad and B |
+
+Both tests show the reason for each deduction and the remaining score. Settings lets you move this alert to the lower right. Road assessment follows the supplied practice guide. The game uses simulated check-in, head direction as a proxy for observation, scripted traffic and a training speed profile for C2. A score of 90 passes. You can finish a run after failing.
 
 ## Run locally
 Open `index.html` in Chrome or Edge. For development:
@@ -45,9 +64,13 @@ npm run build      # bundles main.js → sim.js
 npm run sounds     # re-packs assets/audio/*.mp3 → sounds.js
 node tests/audio-check.cjs
 node tests/rally-physics.cjs
-node tests/rally-check.cjs   # autopilot drives the full stage in simulated time
+node tests/rally-check.cjs   # eight complete simulated laps
+node tests/road-judge.mjs   # C1/C2 route and violation cases
+node tests/road-check.cjs
+node tests/controls-check.cjs
+node tests/menu-check.cjs
 ```
-URL options: `?track=rally` opens the stage, `&auto` hands it to the autopilot, `&cam=cine` uses roadside cameras, and `&capture` steps the game only through `kemu.tick(dt)`, for frame-exact recording.
+The browser tests use Chrome and playwright-core. Install the latter with `npm install --no-save playwright-core` if needed. `?track=rally&biome=0` opens the first circuit, `&auto` hands it to the autopilot, `&cam=cine` uses roadside cameras, and `&capture` steps the game only through `kemu.tick(dt)`, for frame-exact recording.
 
 Trailer: `trailer/tools/record.cjs` records the shots, `build_footage.py` mixes each shot's engine sound offline, `compose.py [portrait]` writes the HyperFrames composition, then run `npx hyperframes render` in `trailer/`.
 Steering-wheel connector (Windows only): `python -m pip install -r requirements.txt`, then run `Start-Wheel.cmd`.
@@ -63,17 +86,18 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 
 ## 中文说明
 
-基于 three.js 的网页驾驶模拟器。打开 `index.html` 即可离线运行，无需安装或服务器。包含两部分：
+基于 three.js 的网页驾驶模拟器。打开 `index.html` 即可离线运行，无需安装或服务器。
 
 - **科目二训练场：** 倒车入库、侧方停车、曲线行驶、直角转弯、坡道定点停车与起步，带考试评分、实时后视镜和驾驶室视角。
-- **四季拉力赛段（新增）：** 8.2 公里闭合赛道，依次穿过四季与四种路面：春 · 花谷柏油、夏 · 湖畔湿滑柏油、秋 · 林间砂石、冬 · 雪岭垭口发卡弯。带分段计时、最佳成绩、检查点和小地图。
+- **科目三** 从绕车检查和模拟灯光开始，在沿海城区完成约 3.4 公里路考。支持键鼠及标准手柄，90 分合格。
+- **拉力赛** 有八张独立地图。赤岩峡谷、鸣沙之海、水没森林、红枫谷、霜峰垭口、午夜高架、帆影海岸、樱花岭分别计时。
 
 **在线试玩：** https://xucongliu.github.io/kemu2/ （镜像：https://kemu2.vercel.app）（直接进入拉力赛段：[`?track=rally`](https://xucongliu.github.io/kemu2/?track=rally)；自动驾驶演示：[`?track=rally&auto&cam=cine`](https://xucongliu.github.io/kemu2/?track=rally&auto&cam=cine)）
 
 **预告片：** [横屏 16:9](docs/trailer/kemu2-trailer-16x9.mp4) · [竖屏 9:16](docs/trailer/kemu2-trailer-9x16.mp4)。预告片画面由游戏逐帧录制，再用 HyperFrames 剪辑（见 [`trailer/`](trailer)）。
 
 ## 特色
-- 主菜单：科目二、拉力赛、新手教程、设置；驾驶中 Esc 打开暂停菜单；主菜单可切换中文 / English。
+- 主菜单：科目二、科目三、拉力赛、新手教程、设置；驾驶中 Esc 打开暂停菜单；主菜单可切换中文 / English。
 - 新手教程十步：视角、挂挡、起步、转向、停车、转向灯、倒车、驻车。
 - 悬挂可调：弹簧刚度（1.0–3.5 Hz）与阻尼（0.20–1.00），预设舒适、标准、运动、赛道。
 - 驾驶室视角配三面实时后视镜，另有跟车与俯视视角，支持昼夜切换与车灯。
@@ -89,12 +113,12 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 | A / D | 转向 |
 | 空格 | 手刹（拉力赛段为按住生效） |
 | 1–4（C2 自动挡） | P / R / N / D |
-| C | 切换视角：驾驶室 → 跟车 → 俯视 |
+| C | 切换视角：驾驶室 → 追车 → 环绕 → 俯视 |
 | R | 训练场：重练 · 拉力：回到上一检查点（罚时 5 秒） |
 | Q / E | 转向灯 |
 | Esc / H | 暂停 / 精简界面 |
 
-左上角选择 **拉力赛段 8 km** 进入拉力赛道。完整说明见 [使用说明.md](使用说明.md)。
+科目三按 F 确认绕车检查。鼠标拖动环视，点击高亮部件，也可按 Tab 切换后按 F 操作。手柄右杆环视，十字键上下选择，X 操作。完整说明见 [使用说明.md](使用说明.md)。
 
 ## 本地开发
 用 Chrome 或 Edge 打开 `index.html`。修改源码后运行 `npm install`、`npm run build`。修改音频后运行 `npm run sounds`。

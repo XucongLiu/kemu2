@@ -63,9 +63,11 @@ class Local(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.path=='/wheel':
             raw=json.dumps(data).encode();mime='application/json'
-        elif self.path in ('/','/sim.js'):
-            raw=(base/('index.html' if self.path=='/' else 'sim.js')).read_bytes()
-            mime='text/html; charset=utf-8' if self.path=='/' else 'application/javascript'
+        elif self.path.partition('?')[0] in ('/', '/index.html', '/sim.js', '/hud.css', '/driving.css'):
+            name = self.path.partition('?')[0][1:] or 'index.html'
+            raw = (base / name).read_bytes()
+            mime = {'js': 'application/javascript', 'css': 'text/css; charset=utf-8',
+                    'html': 'text/html; charset=utf-8'}[name.rsplit('.', 1)[1]]
         else:return self.send_error(404)
         self.send_response(200);self.send_header('Content-Type',mime)
         self.send_header('Content-Length',str(len(raw)));self.send_header('Cache-Control','no-store')

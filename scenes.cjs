@@ -25,7 +25,7 @@ window.sceneCheck={
  const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
  try{
  const p=await b.newPage({viewport:{width:1280,height:760}})
- await p.route('**/sim.js',r=>r.fulfill({contentType:'text/javascript',body:js}))
+ await p.route('**/sim.js*',r=>r.fulfill({contentType:'text/javascript',body:js}))
  p.on('pageerror',e=>console.log(e.message));p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,450))})
  await p.goto(require('node:url').pathToFileURL(require('node:path').resolve('index.html')).href)
  async function shot(n){await p.waitForTimeout(360);await p.screenshot({path:n+'.png',timeout:20000})}

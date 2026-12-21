@@ -16,7 +16,7 @@ FPS = 30
 TOTAL = 33.5
 MUSIC_IN = 6.4      # the music's drum drop (12.40 s in the file) lands on the cut at 6.0 s
 FINAL_HIT = 29.68   # the music's last hit (36.08 s in the file): the car crosses the finish line
-URL = 'xucongliu.github.io/kemu2'
+URL = 'kemu2.vercel.app'
 
 # shot, start, end, trim into the clip, engine volume. Cuts sit on the music's bars (1.5 s).
 SHOTS = [
@@ -24,7 +24,7 @@ SHOTS = [
     ('springcab', 6.0, 9.0, 0.0, 0.4),
     ('spring', 9.0, 10.5, .3, 0.4),
     ('lake', 10.5, 13.5, .2, 0.4),
-    ('rain', 13.5, 15.0, 1.8, 0.4),      # crosses into the autumn gravel at 3.23 s
+    ('rain', 13.5, 15.0, 1.8, 0.4),      # city lights on the wet road
     ('gravel', 15.0, 18.0, 0.0, 0.44),
     ('forest', 18.0, 19.5, .5, 0.4),
     ('snow', 19.5, 22.5, 0.0, 0.4),
@@ -33,10 +33,10 @@ SHOTS = [
     ('finale', 27.0, TOTAL, 1.95, 0.36),  # crosses the finish line at 4.63 s -> FINAL_HIT
 ]
 ZONES = [  # scene id, start, end, banner colour, title, subtitle (the game's gate banners)
-    ('zone-spring', 9.0, 10.5, '#4f7d2b', '春 · 花谷柏油', 'Spring · valley asphalt'),
-    ('zone-summer', 10.5, 13.5, '#2c6f9c', '夏 · 湖畔雨路', 'Summer · rain by the lake'),
-    ('zone-autumn', 15.0, 18.0, '#b55d1c', '秋 · 林间砂石', 'Autumn · forest gravel'),
-    ('zone-winter', 19.5, 22.5, '#486c90', '冬 · 雪岭夜路', 'Winter · snowy pass at night'),
+    ('zone-spring', 9.0, 10.5, '#bf4e73', '樱花岭', 'Blossom Ridge'),
+    ('zone-summer', 10.5, 13.5, '#2c6f9c', '帆影海岸', 'Sailboat Coast'),
+    ('zone-autumn', 15.0, 18.0, '#b84816', '赤岩峡谷', 'Redrock Canyon'),
+    ('zone-winter', 19.5, 22.5, '#486c90', '霜峰垭口', 'Frostpeak Pass'),
 ]
 SCENES = [('yard', 0.0, 4.6), ('passed', 4.6, 6.0), ('go', 6.0, 8.7)] + [z[:3] for z in ZONES] + [
     ('map', 24.0, 27.0), ('end', FINAL_HIT, TOTAL)]
@@ -46,7 +46,7 @@ FACE = f"""@font-face {{ font-family: "{FONT}"; src: url("assets/fonts/noto-sans
 BADGE = 'M0 26L14 3l6 10-4 6-2-4-7 11zm12 0L27 1l13 25H24l-3-6h9l-3-6-8 12z'
 
 # Shared look: the game's gate banners (flat colour, two 28% white rules, white bold type), its HUD
-# panels (#121c29, 14 px radius, amber #ffb75c) and the exam slip (paper, ink, red seal).
+# panels (#121518, 14 px radius, amber #ff955d) and the exam slip (paper, ink, red seal).
 BASE = f"""{FACE}
     #root {{ position: absolute; inset: 0; container-type: size; font-family: "{FONT}", Inter, sans-serif; color: #fff; }}
     .row {{ position: absolute; left: 0; right: 0; display: flex; justify-content: center; }}
@@ -88,7 +88,7 @@ def drop(sel, at, dist='-120%'):
 def yard():
     style = """    #yard-row { top: 25%; }
     #yard-panel { padding: 22px 40px 20px; text-align: center; }
-    #yard-zh { font-size: 60px; } #yard-en { font-size: 28px; color: #ffb75c; margin-top: 6px; }
+    #yard-zh { font-size: 60px; } #yard-en { font-size: 28px; color: #ff955d; margin-top: 6px; }
     #seal-row { top: 46%; justify-content: flex-end; padding-right: 17%; }
     @container (orientation: portrait) {
       #yard-row { top: 13%; } #yard-zh { font-size: 64px; }
@@ -147,7 +147,7 @@ def passed():
 
 def go():
     style = """    #go-row { top: 23%; }
-    #go-banner { background: #8f1d21; }
+    #go-banner { background: #c03914; }
     #go-zh { font-size: 92px; } #go-en { font-size: 30px; margin-top: 4px; }
     @container (orientation: portrait) { #go-row { top: 24%; } #go-zh { font-size: 84px; } }"""
     body = """    <div class="row" id="go-row">
@@ -205,16 +205,16 @@ def map_scene():
         script.append(f'    tl.fromTo("#map-z{i}", {{ strokeDashoffset: {l:.0f} }}, {{ strokeDashoffset: 0, duration: {dur:.3f}, ease: "none" }}, {t:.3f});')
         t += dur
     script.append(f"""    const km = {{ v: 0 }};
-    tl.fromTo(km, {{ v: 0 }}, {{ v: 8.19, duration: {t - .25:.3f}, ease: "none", onUpdate: () => {{ document.querySelector("#map-km-n").textContent = km.v.toFixed(2); }} }}, 0.25);
+    tl.fromTo(km, {{ v: 0 }}, {{ v: {json.loads((ROOT / 'tools' / 'track.json').read_text())['length']/1000:.2f}, duration: {t - .25:.3f}, ease: "none", onUpdate: () => {{ document.querySelector("#map-km-n").textContent = km.v.toFixed(2); }} }}, 0.25);
     tl.fromTo("#map-facts", {{ y: 24, opacity: 0 }}, {{ y: 0, opacity: 1, duration: 0.3, ease: "power3.out" }}, 0.3);""")
     style = """    #map-panel { position: absolute; left: 4%; top: 7%; width: 40%; height: 86%; padding: 30px 36px; display: flex; flex-direction: column; }
     #map-svg { flex: 1; width: 100%; min-height: 0; }
     #map-svg path { fill: none; stroke-width: 26; stroke-linecap: round; stroke-linejoin: round; }
     #map-km { font-family: Inter, sans-serif; font-weight: 900; font-size: 96px; line-height: 1; margin-top: 14px; font-variant-numeric: tabular-nums; }
-    #map-km span { font-size: 40px; color: #ffb75c; margin-left: 10px; }
+    #map-km span { font-size: 40px; color: #ff955d; margin-left: 10px; }
     #map-facts { white-space: nowrap; }
     #map-facts .zh { font-size: 40px; margin-top: 14px; }
-    #map-facts .en { font-size: 28px; letter-spacing: .08em; color: #ffb75c; margin-top: 6px; }
+    #map-facts .en { font-size: 28px; letter-spacing: .08em; color: #ff955d; margin-top: 6px; }
     @container (orientation: portrait) { #map-panel { left: 6%; top: 10%; width: 88%; height: 66%; } #map-facts .zh { font-size: 46px; } }"""
     body = f"""    <div id="map-panel" class="clip panel" data-start="0" data-duration="3">
       <svg id="map-svg" viewBox="{view}" preserveAspectRatio="xMidYMid meet">
@@ -223,8 +223,8 @@ def map_scene():
       </svg>
       <div id="map-km"><b id="map-km-n">0.00</b><span>km</span></div>
       <div id="map-facts">
-        <div class="zh">8.19 公里 · 四季 · 四种路面</div>
-        <div class="en">8.19 km · 4 seasons · 4 surfaces</div>
+        <div class="zh">八张地图 · 四种路面</div>
+        <div class="en">8 circuits · 4 surfaces</div>
       </div>
     </div>"""
     return scene('map', 3.0, style, body, '\n'.join(script))
@@ -232,14 +232,14 @@ def map_scene():
 
 def end():
     style = f"""    #end-block {{ position: absolute; left: 6%; bottom: 11%; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }}
-    #end-banner {{ background: #8f1d21; text-align: left; padding: 30px 52px 28px; }}
+    #end-banner {{ background: #c03914; text-align: left; padding: 30px 52px 28px; }}
     #end-title {{ display: flex; align-items: center; gap: 22px; font-size: 80px; }}
-    #end-title svg {{ width: 84px; height: 63px; fill: #ffb75c; }}
+    #end-title svg {{ width: 84px; height: 63px; fill: #ff955d; }}
     #end-sub {{ font-size: 36px; font-weight: 700; margin-top: 10px; }}
     #end-en {{ font-size: 28px; margin-top: 6px; }}
     #end-pill {{ padding: 18px 30px; display: flex; flex-direction: column; gap: 4px; }}
     #end-play {{ font-size: 32px; font-weight: 700; }}
-    #end-url {{ font-family: Inter, sans-serif; font-weight: 700; font-size: 34px; color: #ffb75c; }}
+    #end-url {{ font-family: Inter, sans-serif; font-weight: 700; font-size: 34px; color: #ff955d; }}
     @container (orientation: portrait) {{
       #end-block {{ left: 6%; right: 6%; bottom: 20%; align-items: stretch; }}
       #end-title {{ font-size: 66px; }}
@@ -247,8 +247,8 @@ def end():
     body = f"""    <div id="end-block">
       <div id="end-banner" class="clip banner" data-start="0" data-duration="{TOTAL - FINAL_HIT:.2f}">
         <div class="zh" id="end-title"><svg viewBox="0 0 40 30"><path d="{BADGE}"/></svg>iKun驾校 · Kemu2</div>
-        <div id="end-sub">科目二练车 + 四季拉力赛段</div>
-        <div class="en" id="end-en">Driving-test practice + a four-season rally</div>
+        <div id="end-sub">科目二 + 科目三 + 八张拉力地图</div>
+        <div class="en" id="end-en">Driving practice + 8 rally circuits</div>
       </div>
       <div id="end-pill" class="clip panel" data-start="0.45" data-duration="{TOTAL - FINAL_HIT - .45:.2f}">
         <div id="end-play">浏览器直接玩 · Play free in your browser</div>
@@ -281,7 +281,7 @@ def root(tall):
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
     <style>
       * {{ margin: 0; padding: 0; box-sizing: border-box; }}
-      html, body {{ margin: 0; width: {w}px; height: {h}px; overflow: hidden; background: #121c29; }}
+      html, body {{ margin: 0; width: {w}px; height: {h}px; overflow: hidden; background: #121518; }}
       #root {{ position: relative; width: 100%; height: 100%; }}
       .shot {{ position: absolute; left: 0; top: 0; width: {w}px; height: {h}px; object-fit: cover; }}
     </style>
@@ -307,7 +307,7 @@ def root(tall):
 
 
 def font():
-    text = ''.join(z[4] for z in ZONES) + '科目二倒车入库分合格场地驾驶技能考试过了。那就去跑拉力iKun驾校练车四季赛段浏览器直接玩公里种路面·+'
+    text = ''.join(z[4] for z in ZONES) + '科目二倒车入库分合格场地驾驶技能考试过了。那就去跑拉力iKun驾校练车三八张地图赛段浏览器直接玩公里种路面·+'
     text += '0123456789.:/ ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz\'-'
     out = ROOT / 'assets' / 'fonts' / 'noto-sans-sc-kemu.woff2'
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -327,7 +327,6 @@ def main():
     # One root per project: index.html is the 16:9 cut unless 'portrait' is asked for (render_all.py).
     tall = 'portrait' in sys.argv[1:]
     (ROOT / 'index.html').write_text(root(tall), encoding='utf-8')
-    (ROOT / 'portrait.html').unlink(missing_ok=True)
     font()
     print('wrote', len(files), 'scenes and index.html', '(9:16)' if tall else '(16:9)')
 

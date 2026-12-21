@@ -41,7 +41,12 @@ def main():
     only = set(sys.argv[1:])
     tels = {t.stem: t for t in (CAPTURE / 'portrait').glob('*.json')}
     tels.update({t.stem: t for t in (CAPTURE / 'landscape').glob('*.json')})
+    built = 0
+    if not tels or only - tels.keys():
+        raise FileNotFoundError(f'Missing capture telemetry: {only - tels.keys()}')
     for shot, tel in sorted(tels.items()):
+        if shot == 'finish' and not only:
+            continue  # unused legacy alternate shot
         if only and shot not in only:
             continue
         wav = WAV / f'{shot}.wav'
@@ -50,12 +55,25 @@ def main():
             frames = CAPTURE / orient / shot
             if not (frames / '0000.jpg').exists():
                 continue
+            count = len(json.loads(tel.read_text()))
+            for i in range(count):
+                frame = frames / f'{i:04d}.jpg'
+                if not frame.is_file() or frame.stat().st_size == 0:
+                    raise RuntimeError(f'Missing frame {frame}')
             out = FOOTAGE / orient / f'{shot}.mp4'
             out.parent.mkdir(parents=True, exist_ok=True)
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', '30', '-i', str(frames / '%04d.jpg'), '-i', str(wav),
-                            '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', '-g', '15',
+                            '-c:v', 'libx264', '-frames:v', str(count), '-preset', 'fast', '-crf', '16', '-pix_fmt', 'yuv420p', '-g', '15',
                             '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-shortest', '-movflags', '+faststart', str(out)], check=True)
-            print(out.relative_to(TRAILER))
+            streams = json.loads(subprocess.check_output(['ffprobe', '-v', 'error', '-of', 'json',
+                '-show_entries', 'stream=codec_type,nb_frames', str(out)]))['streams']
+            if {s['codec_type'] for s in streams} != {'video', 'audio'} or int(streams[0]['nb_frames']) != count:
+                raise RuntimeError(f'Bad streams or frame count for {out}: {streams}')
+            print(out.relative_to(TRAILER), count, 'frames + audio', flush=True)
+            built += 1
+    if not built:
+        raise RuntimeError('No matching frame sets')
+    print(f'Build complete: {built} verified clips', flush=True)
 
 
 if __name__ == '__main__':

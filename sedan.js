@@ -46,7 +46,7 @@ export function sedan({scene,mesh,group,box,tex,reflection,glass,dir}){
  // Wheel openings cut down to the actual tire rather than drawing tires through a box.
  loft(outside,enamel,shell.map(([z,w,b,t,u])=>[z,w,.665,t,u]))
  for(let side of [-1,1]){
-  
+
   const spans=[[-2.19,-1.354-.356],[-1.354+.356,1.25-.356],[1.25+.356,2.194]]
   for(let [z0,z1] of spans){
    const f=z1<0||z0>0
@@ -294,7 +294,7 @@ export function sedan({scene,mesh,group,box,tex,reflection,glass,dir}){
    const list=root.children.filter(o=>o.material===mat)
    if(list.length<2||mat.map)continue
    const geos=list.map(m=>{m.updateMatrix();let g=m.geometry.index?m.geometry.toNonIndexed():m.geometry;g.applyMatrix4(m.matrix);g.deleteAttribute('uv');return g})
-   
+
    mesh(root,mergeGeometries(geos),mat)
    for(let m of list)root.remove(m)
   }
@@ -323,18 +323,19 @@ export function sedan({scene,mesh,group,box,tex,reflection,glass,dir}){
  const backup=new T.SpotLight(0xfffaf0,0,8,.78,.85,1.55)
  backup.position.set(0,.64,2.32);backup.target.position.set(0,-.2,5.5)
  body.add(backup,backup.target)
- function lights(gear,brake,signal,on,night){
-  for(const light of beams)light.intensity=night?131:0
-  for(const glow of glints)glow.visible=night&&glow.position.z<0||glow.position.z>0&&(night||brake)
+ function lights(gear,brake,signal,on,night,head=night,high=false,hazard=false){
+  for(const light of beams){
+   light.intensity=head?(high?390:131):0
+   light.distance=high?74:36
+   light.target.position.z=high?-32:-12
+  }
+  for(const glow of glints)glow.visible=head&&glow.position.z<0||glow.position.z>0&&(head||brake)
   for(const glow of glints)glow.material.opacity=glow.position.z>0?(brake?.93:.53):.89
   backup.intensity=night&&gear==='R'?12:0
   enamel.envMapIntensity=night?.11:.87;glass.envMapIntensity=night?.19:1.28
   silhouette.material.opacity=night?.12:.38
-  red.emissive.set(brake?0xff2411:night?0xab0703:0x510908);reverse.emissive.set(gear==='R'?0xfff6d5:0)
-  for(let i=0;i<2;i++)amber[i].emissive.set(signal===(i?-1:1)&&on?0xffa01f:0)
+  red.emissive.set(brake?0xff2411:head?0xab0703:0x510908);reverse.emissive.set(gear==='R'?0xfff6d5:0)
+  for(let i=0;i<2;i++)amber[i].emissive.set((hazard||signal===(i?-1:1))&&on?0xffa01f:0)
  }
  return {car,body,outside,cockpit,tires,steering,needles,running,lights,instrument}
 }
-
-
-
