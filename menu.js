@@ -93,7 +93,8 @@ export const MENU_EN = {
   '赛道': 'Track',
   '刚度越高车身侧倾和点头越小；阻尼越高回弹越快停止。': 'Higher stiffness reduces body roll and pitch; higher damping settles rebounds faster.',
   '声音': 'Audio',
-  '音量': 'Volume',
+  '音乐音量': 'Music',
+  '车辆音量': 'Car sounds',
   '考试提示': 'Exam HUD',
   '扣分醒目提示': 'Prominent scoring alerts',
   '科目二 / 科目三扣分居中放大提示，关闭则在右下角精简显示。': 'Show Kemu2 / Kemu3 penalty alerts centered when on, or compact at bottom-right when off.',
@@ -1378,6 +1379,7 @@ export function createMenu(o = {}) {
       spring: clamp(roundTo(Number.isFinite(raw.spring) ? raw.spring : 2.3, 1), 1.0, 3.5),
       damping: clamp(roundTo(Number.isFinite(raw.damping) ? raw.damping : 0.65, 2), 0.2, 1.0),
       volume: clamp(Math.round(Number.isFinite(raw.volume) ? raw.volume : 45), 0, 100),
+      music: clamp(Math.round(Number.isFinite(raw.music) ? raw.music : 40), 0, 100),
       season: clamp(Math.round(Number.isFinite(raw.season) ? raw.season : 0), 0, 3),
       night: Boolean(raw.night),
       alerts: raw.alerts === undefined ? true : Boolean(raw.alerts),
@@ -2363,11 +2365,11 @@ export function createMenu(o = {}) {
 
     // Section: Audio
     scroll.append(el('div', 'km-sec', tr('声音')));
-    {
+    for (const [key, label] of [['music', '音乐音量'], ['volume', '车辆音量']]) {
       const row = el('div', 'km-row');
       const top = el('div', 'km-row-top');
-      top.append(el('span', 'km-row-label', tr('音量')));
-      const volValEl = el('span', 'km-row-val', `${curSettings.volume}%`);
+      top.append(el('span', 'km-row-label', tr(label)));
+      const volValEl = el('span', 'km-row-val', `${curSettings[key]}%`);
       top.append(volValEl);
 
       const volInput = document.createElement('input');
@@ -2375,18 +2377,18 @@ export function createMenu(o = {}) {
       volInput.min = '0';
       volInput.max = '100';
       volInput.step = '1';
-      volInput.value = String(curSettings.volume);
-      volInput.setAttribute('aria-label', tr('音量'));
+      volInput.value = String(curSettings[key]);
+      volInput.setAttribute('aria-label', tr(label));
       volInput.setAttribute('aria-valuemin', '0');
       volInput.setAttribute('aria-valuemax', '100');
-      volInput.setAttribute('aria-valuenow', String(curSettings.volume));
-      volInput.setAttribute('aria-valuetext', `${curSettings.volume}%`);
-      setRangeProgress(volInput, curSettings.volume, 0, 100);
+      volInput.setAttribute('aria-valuenow', String(curSettings[key]));
+      volInput.setAttribute('aria-valuetext', `${curSettings[key]}%`);
+      setRangeProgress(volInput, curSettings[key], 0, 100);
 
       const setVol = (v) => {
         const next = clamp(Math.round(v), 0, 100);
-        if (next === curSettings.volume) return;
-        applySettings({ volume: next });
+        if (next === curSettings[key]) return;
+        applySettings({ [key]: next });
         volInput.value = String(next);
         volInput.setAttribute('aria-valuenow', String(next));
         volInput.setAttribute('aria-valuetext', `${next}%`);
@@ -2397,7 +2399,7 @@ export function createMenu(o = {}) {
       const rowIdx = addRow({
         el: row,
         focusEl: volInput,
-        step: (dir) => setVol(curSettings.volume + dir * 5),
+        step: (dir) => setVol(curSettings[key] + dir * 5),
       });
 
       volInput.addEventListener('input', () => {

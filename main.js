@@ -3,6 +3,7 @@ import {createMenu,MENU_EN} from './menu.js'
 import {createTutorial,TUTORIAL_EN} from './tutorial.js'
 import {suspension,setSuspension} from './suspension.js'
 import {acoustics} from './audio.js'
+import {music} from './music.js'
 import {surfaces} from './surface.js'
 import {steeringFeel} from './feedback.js'
 import {route,layouts,approach,nav} from './layout.js'
@@ -317,7 +318,8 @@ let handHeld=false,peek=0,peekUntil=0
 let paused=false,focus=0,glance=0,noticeUntil=0
 function notice(msg){$('toast').textContent=msg;noticeUntil=now()+1650}
 const force=steeringFeel({$,local,read,save,notice})
-const ground=surfaces({scene,tex,height,random}),audio=acoustics()
+const ground=surfaces({scene,tex,height,random}),audio=acoustics(),tunes=music()
+let musicVolume=read('music',40)
 const roadAtmosphere={cloud:.22,fog:new T.Color(0xffe6c6),density:.0048,sun:new T.Color(0xffdfad),sunI:2.45,amb:1.04}
 let alerts=read('alerts',true)
 const activeNight=()=>rally?(lap.night??BIOMES[biome].night):onRoad?false:night
@@ -1016,11 +1018,12 @@ let menuScene=false
 const menu=createMenu({tr,getLang:()=>lang,setLang,start:play,
  items:l=>names.slice(0,l==='C1'?5:4),
  best:(i=biome)=>{const b=read(bestKey(i),null);return b==null?null:clock(b)},
- getSettings:()=>({alerts,spring:suspension.hz,damping:suspension.zeta,volume:+$('volume').value,season,night}),
+ getSettings:()=>({alerts,spring:suspension.hz,damping:suspension.zeta,volume:+$('volume').value,music:musicVolume,season,night}),
  setSettings(p){
   if(p.alerts!=null){alerts=!!p.alerts;save('alerts',alerts);$('deductions').classList.toggle('small',!alerts)}
   if(p.spring!=null||p.damping!=null){setSuspension(p.spring??suspension.hz,p.damping??suspension.zeta);save('suspension',{hz:suspension.hz,zeta:suspension.zeta})}
   if(p.volume!=null){$('volume').value=p.volume;$('volume').oninput()}
+  if(p.music!=null){musicVolume=p.music;save('music',musicVolume)}
   if(p.season!=null){season=p.season;if(!rally&&!onRoad)ground.setSeason(season)}
   if(p.night!=null)night=!!p.night
   if(p.season!=null||p.night!=null)climate()
@@ -1058,7 +1061,7 @@ function toMenu(){
 }
 if(params.has('menu')||!navigator.webdriver&&![...params.keys()].some(k=>!['framed','mobile','desktop'].includes(k))){toMenu();menu.showTitle()}
 // Test hook (also used to record the trailer).
-window.kemu={play,chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},aimOf(id){const t=kit.aimOf(id);return {dx:look-t.look,dy:tilt-t.tilt}},get score(){return score},get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
+window.kemu={play,get music(){return [tunes.track,tunes.level]},chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},aimOf(id){const t=kit.aimOf(id);return {dx:look-t.look,dy:tilt-t.tilt}},get score(){return score},get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
  get mode(){return mode},set mode(v){mode=v;cine=null},set night(v){if(rally)lap.night=v;else night=v;climate()},reset,checkpoint,
  // Put the car on the stage at distance s, already moving at v m/s.
  place(s,v=0){
@@ -1142,6 +1145,9 @@ function advance(dt,t,draw=true){
  const skid=tireSlip()
  if(!paused&&!dialog.open)ground.update(delta,state,rally&&groundKind!=='asphalt'&&groundKind!=='wet'?0:skid,mode===3&&cine?cine:null)
  audio.update(state,active&&(touch?!document.hidden:document.hasFocus())?+$('volume').value/100:0,skid,engine,!mode,rally?soundOf[groundKind]:season===1?'wet':'asphalt')
+ // Music plays in the menu and on rally stages only: the yard and the road test stay quiet, like the real exam.
+ tunes.update(audio.context,recording?null:menuScene?'menu':rally?lap.gate>2?'final':'rally':null,
+  (touch?!document.hidden:document.hasFocus())?musicVolume/100*(paused&&!menuScene?.4:1):0)
  if(onRoad){
   city.update(exam3.c)
   rallyWeather(roadAtmosphere,false,state.x,0,state.z)

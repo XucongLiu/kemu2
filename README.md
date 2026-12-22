@@ -26,6 +26,7 @@ A browser driving simulator built with three.js. It runs entirely offline from `
 - Cabin view with three real-time mirrors, a chase camera and a top-down view. Day/night with headlights.
 - Single-track vehicle model on the rally stage with weight transfer, tyre slip and a friction circle. Grip changes per surface (asphalt 1.0, wet 0.74, gravel 0.62, snow 0.36). Includes a handbrake and a 5-speed auto or sequential box.
 - Layered engine sound mixed by rpm and throttle from ElevenLabs takes made for this game, plus surface-specific tyre noise, gravel chips, wind and tyre squeal.
+- Music in the menu and on rally stages, with a faster version for the last sector and its own volume slider. CC0 tracks by Joth and MintoDog ([credits](assets/audio/CREDITS.md)). The yard and the road test stay quiet, like the real exam.
 - Rain, snowfall and falling leaves. Tyre marks on tarmac.
 - Phone mode, chosen automatically on phones and tablets: gears along the top, analog pedals bottom left (clutch, brake and gas in C1; brake and gas in C2), an analog steering slider bottom right. Swipe the view to look around.
 - Keyboard, gamepad, or a Thrustmaster T598 wheel through a small local Python connector, with force feedback.
@@ -105,6 +106,7 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 **预告片：** [横屏 16:9](docs/trailer/kemu2-trailer-16x9.mp4) · [竖屏 9:16](docs/trailer/kemu2-trailer-9x16.mp4)。预告片画面由游戏逐帧录制，再用 HyperFrames 剪辑（见 [`trailer/`](trailer)）。
 
 ## 特色
+- 菜单与拉力赛有背景音乐，最后一个分段换成更快的版本，音乐与车辆音量可分别调节。曲目为 Joth 与 MintoDog 的 CC0 作品。科目二、科目三不放音乐，与真实考试一致。
 - 主菜单：科目二、科目三、拉力赛、新手教程、设置；驾驶中 Esc 打开暂停菜单；主菜单可切换中文 / English。
 - 手机模式：手机或平板打开同一网址自动进入。挡位在上方，左下是可控深浅的踏板（C1 离合、刹车、油门；C2 刹车、油门），右下滑动方向盘，滑动画面转头。`?mobile` / `?desktop` 可强制切换。
 - 新手教程十步：视角、挂挡、起步、转向、停车、转向灯、倒车、驻车。

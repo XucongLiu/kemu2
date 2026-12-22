@@ -119,5 +119,5 @@ export function acoustics(){
    shot(stones,(.35+Math.random()*.6)*(cabin?1.2:.8),.9+Math.random()*.3,Math.random()*(d-.45),.18+Math.random()*.25)
   }
  }
- return {update,layers}
+ return {update,layers,get context(){return ctx}}
 }
