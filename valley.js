@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js'
+import {touch} from './device.js'
 const {cos,sin,PI,round}=Math
 export function valley({scene,renderer,mesh,group,box,tex,random,signboard}){
  const dir=new T.Vector3(1,.28,-.123).normalize()
@@ -11,9 +12,9 @@ export function valley({scene,renderer,mesh,group,box,tex,random,signboard}){
  sun.position.copy(dir).multiplyScalar(88);sun.position.z-=9;sun.target.position.z=-9
  const ambient=new T.HemisphereLight(0xa7befc,0xab8890,.78),mountains=[]
  scene.add(sun,sun.target,ambient)
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=touch?T.PCFShadowMap:T.PCFSoftShadowMap
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
- sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
+ sun.castShadow=true;sun.shadow.mapSize.setScalar(touch?1024:2048)
  Object.assign(sun.shadow.camera,{left:-49,right:49,top:40,bottom:-40,near:1,far:170})
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.026;sun.shadow.bias=-.00022
  const sky=new T.Mesh(new T.SphereGeometry(195,48,32),new T.ShaderMaterial({

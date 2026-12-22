@@ -33,7 +33,7 @@ export function acoustics(){
  }
  async function unlock(){
   if(!window.AudioContext)return
-  if(ctx){if(ctx.state==='suspended')await ctx.resume();return}
+  if(ctx){if(ctx.state!=='running')await ctx.resume();return}
   ctx=new AudioContext()
   master=ctx.createGain();master.connect(ctx.destination)
   tone=ctx.createBiquadFilter();tone.type='lowpass';tone.frequency.value=4000
@@ -52,7 +52,7 @@ export function acoustics(){
   skid=loop({buffer:sb,norm:1},master)
   ready=true
  }
- for(const evt of ['pointerdown','keydown'])addEventListener(evt,unlock)
+ for(const evt of ['pointerdown','pointerup','click','keydown'])addEventListener(evt,unlock)
  function mute(){if(ctx)master.gain.cancelScheduledValues(ctx.currentTime),master.gain.value=0}
  addEventListener('blur',mute);addEventListener('pagehide',mute)
  // s: car state (v m/s, chassis.rpm, chassis.gas). vol 0..1. slip 0..1 tyre scrub.

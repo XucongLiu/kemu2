@@ -1,3 +1,4 @@
+import {alias} from './device.js'
 export let lang='zh'
 try{const v=JSON.parse(localStorage.getItem('k2lang'));if(v==='en'||v==='zh')lang=v}catch{}
 
@@ -282,6 +283,7 @@ export const EN={
 }
 
 export function tr(zh,vars){
+ if(alias&&Object.prototype.hasOwnProperty.call(alias,zh))zh=alias[zh]
  let s=lang==='en'&&Object.prototype.hasOwnProperty.call(EN,zh)?EN[zh]:zh
  if(vars)s=String(s).replace(/\{(\w+)\}/g,(m,k)=>Object.prototype.hasOwnProperty.call(vars,k)&&vars[k]!=null?vars[k]:m)
  return s

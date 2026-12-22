@@ -14,13 +14,16 @@ import {roadWorld} from './road-world.js'
 import {roadControls} from './road-controls.js'
 import {roadExam} from './road-exam.js'
 import {rallyChassis,rallyDynamics} from './rally-dynamics.js'
+import {touch,TOUCH_EN,touchText} from './device.js'
+import {touchControls} from './touch.js'
 import * as T from 'three'
 import {valley} from './valley.js'
 import {sedan} from './sedan.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 const $=id=>document.getElementById(id),{sin,cos,tan,atan,atan2,abs,min,max,sign,hypot,PI,round}=Math,V=T.Vector3,clamp=(x,l=-1,h=1)=>max(l,min(h,x)),rad=PI/180
 const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(67,1,.025,240)
-renderer.setPixelRatio(min(devicePixelRatio,1.45));renderer.setSize(innerWidth,innerHeight,false)
+let sharpness=min(devicePixelRatio,touch?1.5:1.45)
+renderer.setPixelRatio(sharpness);renderer.setSize(innerWidth,innerHeight,false)
 
 function group(p=scene){let g=new T.Group();p.add(g);return g}
 const mats=new Map(),glass=new T.MeshStandardMaterial({color:0x263e50,metalness:.4,roughness:.16})
@@ -193,10 +196,13 @@ const tile=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
  }`
 }));overlay.add(tile)
 const mirrors=[-1,0,1].map(s=>{
- const t=new T.WebGLRenderTarget(s?448:512,s?248:150)
+ const t=touch?new T.WebGLRenderTarget(s?288:320,s?160:94):new T.WebGLRenderTarget(s?448:512,s?248:150)
 
  return {s,t}
 })
+// Phones refresh one mirror per frame; stale counts the frames until all three are current.
+let mirrorTurn=0,stale=0
+const glassAt=[]
 const defaults=[119,0,69,23,22,23,22,0,5]
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem('k2'+k))??d}catch{return d}}
 const save=(k,v)=>{try{localStorage.setItem('k2'+k,JSON.stringify(v))}catch{}}
@@ -259,14 +265,17 @@ function render(){
  renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);renderer.render(scene,cam)
  if(mode)return
  cockpit.visible=false;running.visible=outside.visible=true
+ mirrorTurn=(mirrorTurn+1)%3
  for(let {s,t} of mirrors){
   const i=s<0?3:s>0?5:7
   mirrorCamera.position.copy(worldPos(s*1.02,s?1.12:1.28,s?-.61:2.33))
   body.getWorldQuaternion(mirrorCamera.quaternion).multiply(new T.Quaternion().setFromEuler(new T.Euler(-view[i+1]*rad,PI+(s||1)*view[i]*rad,0,'YXZ')))
   mirrorCamera.near=.085;mirrorCamera.aspect=t.width/t.height;mirrorCamera.fov=s?47:23;mirrorCamera.updateProjectionMatrix()
-  renderer.setRenderTarget(t);renderer.render(scene,mirrorCamera);renderer.setRenderTarget(null)
+  if(!touch||mirrorTurn===s+1){renderer.setRenderTarget(t);renderer.render(scene,mirrorCamera);renderer.setRenderTarget(null)}
   const width=round(min(w*(s?.208:.19),h*(s?.403:.37))*(focus===s+2?1.56:1)),hh=round(width/mirrorCamera.aspect)
-  const x=s<0?14:s>0?w-width-14:round(w*.517-width/2),y=s?round(h*.342):h-hh-(w<1050?74:13)
+  const edge=touch?ui.inset:{l:4,r:4,t:0,b:0}
+  const x=s<0?10+edge.l:s>0?w-width-10-edge.r:round(w*(touch?.5:.517)-width/2),y=s?touch?round(clamp(h*.39,118,176)+edge.b+17):round(h*.342):h-hh-(touch?54+edge.t:w<1050?74:13)
+  glassAt[s+1]=[x,h-y-hh,width,hh]
   tile.material.uniforms.aspect.value=mirrorCamera.aspect
   tile.material.uniforms.side.value=s
   tile.material.uniforms.feed.value=t.texture
@@ -275,13 +284,36 @@ function render(){
  }
 }
 onresize=()=>{renderer.setSize(innerWidth,innerHeight,false);rendered=''}
-canvas.onpointerdown=e=>{drag=0;canvas.setPointerCapture(e.pointerId)}
-canvas.onpointerup=e=>{if(onRoad&&drag<6&&e.button===0&&!dialog.open&&!paused)interact()}
-canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){drag+=hypot(e.movementX,e.movementY);if(mode===1){orbit-=e.movementX*.006;orbitY=clamp(orbitY+e.movementY*.018,1.12,8);return}look=clamp(look-e.movementX*.005,onRoad?-2.8:-1.58,onRoad?2.8:1.58);tilt=clamp(tilt-e.movementY*.004,onRoad?-1.35:-.55,.65)}}
+// Swipe distances come from clientX/Y: iOS leaves movementX at 0 for touches.
+let grab=null
+canvas.onpointerdown=e=>{if(grab)return;drag=0;grab={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)}
+canvas.onlostpointercapture=e=>{if(grab?.id===e.pointerId)grab=null}
+canvas.onpointerup=e=>{
+ if(grab?.id!==e.pointerId)return
+ grab=null
+ if(drag>=(touch?9:6)||e.button||dialog.open||paused)return
+ if(touch)tapped(e.clientX,e.clientY)
+ else if(onRoad)interact()
+}
+// Phone taps: a mirror enlarges (on the road test it is also a glance to that side), a cockpit part works.
+function tapped(x,y){
+ const hit=mode?-1:glassAt.findIndex(r=>r&&x>r[0]-6&&x<r[0]+r[2]+6&&y>r[1]-6&&y<r[1]+r[3]+6)+1
+ if(hit>0){if(onRoad){peek=hit;peekUntil=performance.now()+1100}else focus=focus===hit?0:hit;return}
+ if(!onRoad||mode||done)return
+ const id=kit.pick(x,y)
+ if(id)kit.select(id)
+}
+canvas.onpointermove=e=>{
+ if(grab?.id!==e.pointerId)return
+ const dx=e.clientX-grab.x,dy=e.clientY-grab.y;grab.x=e.clientX;grab.y=e.clientY;drag+=hypot(dx,dy)
+ if(mode===1){orbit-=dx*.006;orbitY=clamp(orbitY+dy*.018,1.12,8);return}
+ look=clamp(look-dx*.005,onRoad?-2.8:-1.58,onRoad?2.8:1.58);tilt=clamp(tilt-dy*.004,onRoad?-1.35:-.55,.65)
+}
 canvas.ondblclick=()=>{look=tilt=0;orbit=.43;orbitY=2.23}
 const keys=new Set(),src=$('source'),idx=$('idx'),dialog=$('settings')
 const local=location.hostname==='127.0.0.1'&&location.port==='18753'
 const wheel=wheelControls({read,save})
+let handHeld=false,peek=0,peekUntil=0
 let paused=false,focus=0,glance=0,noticeUntil=0
 function notice(msg){$('toast').textContent=msg;noticeUntil=now()+1650}
 const force=steeringFeel({$,local,read,save,notice})
@@ -313,7 +345,7 @@ $('volume').oninput()
 $('clearRubber').onclick=()=>{ground.clear();rendered=''}
 function pause(){
  force.off()
- paused=!paused;keys.clear()
+ paused=!paused;keys.clear();ui?.release()
  $('toast').textContent=paused?tr('已暂停 · Esc 或选项键继续'):''
 }
 function wheelAction(k){
@@ -337,7 +369,7 @@ function wheelAction(k){
  }
 }
 let devices=[],previous=[],capture=false,conf,latest=0,brake=0,gas=0,clutch=0,steer=0,block=false
-src.selectedIndex=local?2:0
+src.selectedIndex=local&&!touch?2:0
 async function poll(){
  if(src.selectedIndex===2&&local)try{
  const res=await fetch('/wheel',{signal:AbortSignal.timeout(600)})
@@ -345,7 +377,7 @@ async function poll(){
  }catch{devices=[]}
  setTimeout(poll,src.selectedIndex===2?18:400)
 }
-poll()
+if(!touch)poll()
 function button(b){return Number(b?.value??b??0)}
 function change(){
  force.off()
@@ -407,6 +439,13 @@ $('range').onclick=()=>{
  capture=!capture;$('range').textContent=tr(capture?'保存标定':'采集满舵与踏板行程')
 }
 function inputs(dt){
+ if(touch){
+  if(auto&&rally&&!done){autopilot();return}
+  const t=ui.input
+  gas=t.gas;brake=t.brake;clutch=t.clutch;steer=-t.steer
+  if(onRoad){focus=performance.now()<peekUntil?peek:0;glance=focus===1?1:focus===3?-1:0}
+  return
+ }
  if(onRoad&&src.selectedIndex>1){src.selectedIndex=0;src.onchange()}
  const n=src.selectedIndex,list=n===2?(performance.now()-latest<500?devices:[]):n?Array.from(navigator.getGamepads?.()||[]).filter(onRoad?standardPad:Boolean):[]
  if(Array.from(idx.options,o=>o.text).join('|')!==list.map(o=>o.id).join('|')){
@@ -570,7 +609,7 @@ function roadHud(){
  const c=exam3.c
  $('title').textContent=textFor('科目三　道路驾驶','ROAD TEST')+'   /   '+(manual?'C1':'C2')
  $('status').textContent=score+'/100  ·  '+clock(c.time)+'  ·  '+(c.distance/1000).toFixed(2)+' km  ·  '+(engine?Math.round(state.chassis.rpm)+' rpm':textFor('已熄火','OFF'))
- $('task').textContent=block?textFor('请在输入设置选择键盘或连接手柄','Select keyboard or connect a standard controller'):performance.now()<until?warning:c[lang]
+ $('task').textContent=block?textFor('请在输入设置选择键盘或连接手柄','Select keyboard or connect a standard controller'):performance.now()<until?warning:touchText(c[lang])
  $('help').hidden=done
  $('help').textContent=src.selectedIndex===1?textFor('右杆环视 · ↑↓ 选件 · X 操作 · B 确认 · ←/→ + X 转向灯','RS aim · ↑↓ focus · X use · B confirm · ←/→ + X signal'):
  textFor('拖动环视 · Tab 切换 · F 操作 · Z/V/X 看镜 · Enter 回正 / 确认','Drag to look · Tab focus · F use · Z/V/X mirrors · Enter center / confirm')
@@ -692,13 +731,13 @@ onkeydown=e=>{
  if(manual){if(/^[0-5]$/.test(k)||k==='b')select(k==='b'?'R':k==='0'?'N':k)}
  else if(/^[1-4]$/.test(k))select(gears()[+k-1])
 }
-onkeyup=e=>keys.delete(e.key.toLowerCase());onblur=()=>{keys.clear();if(abs(state.v)>.01&&!rally)park=true}
+onkeyup=e=>keys.delete(e.key.toLowerCase());onblur=()=>{keys.clear();if(abs(state.v)>.01&&!rally&&!touch)park=true}
 // Low-speed bicycle model integrated at the rear axle, with independent inner and outer steering angles.
 function step(dt){
  const s=state
  if(rally)return rallyStep(dt)
  if(onRoad&&(done||!['start','drive','exit'].includes(exam3.c.phase)))return roadTick(dt)
- const stalled=dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,steer,pad,park,engine,height,road:onRoad})
+ const stalled=dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,steer,pad:pad||touch,park,engine,height,road:onRoad})
  if(stalled){engine=false;warn(tr('发动机熄火，踩离合按 I 点火'));penalty('熄火',10)}
  if(onRoad)return roadTick(dt)
  if(abs(s.x)>(full?51:29)||s.z< (full?-45:-42)||s.z>(full?21:18)){park=true;warn(tr('已离开训练区域，请按 R 重练'))}
@@ -728,7 +767,7 @@ function autopilot(){
  if(autoStall>2.5){autoStall=0;kemu.place((loc.s+4)%L,4)}
 }
 function rallyStep(dt){
- const s=state,w=stageWorld,hand=park||keys.has(' ')||wheel.held('4')
+ const s=state,w=stageWorld,hand=park||handHeld||keys.has(' ')||!touch&&wheel.held('4')
  lastX=s.x;lastZ=s.z
  groundKind=w.surfaceAt(s.x,s.z,lap.i).kind
  rallyDynamics(s,dt,{wb,maxSteer,manual,gear,gas,brake,steer,handbrake:hand?1:0,wheelDevice:auto||src.selectedIndex>1&&!!pad,engine,height,surface:(x,z)=>w.surfaceAt(x,z,lap.i)})
@@ -898,9 +937,41 @@ function hud(){
   return
  }
  $('task').textContent=block?tr('请打开输入设置，连接设备并标定'):performance.now()<until?warning:!engine?tr('已熄火 · 踩离合按 I'):gear==='P'?tr(src.selectedIndex>1?'踩住制动，按 ○ 倒挡或 × 前进':src.selectedIndex===1?'踩住制动，按 LB / RB 换挡':'踩住 S 制动，按 2 倒挡或 4 前进挡'):tr(guide)
- $('status').textContent=tr('{score} 分  ·  {sec} 秒',{score,sec:elapsed.toFixed(1)})+(item<2?tr(' / {limit} 秒',{limit:[210,90][item]}):'')+'  ·  '+(park?tr('手刹已拉起'):src.options[src.selectedIndex].text)
+ $('status').textContent=tr('{score} 分  ·  {sec} 秒',{score,sec:elapsed.toFixed(1)})+(item<2?tr(' / {limit} 秒',{limit:[210,90][item]}):'')+(park?'  ·  '+tr('手刹已拉起'):touch?'':'  ·  '+src.options[src.selectedIndex].text)
 }
 let last=0,rendered=''
+const ui=touch?touchControls({text:textFor,select,
+ resized(){rendered=''},
+ hidden(){if(!paused&&!menu.isOpen()){pause();$('toast').textContent='';menu.showPause()}},
+ hand(v){handHeld=v},
+ press(id){
+  if(id==='menu'){if(!paused)pause();$('toast').textContent='';menu.showPause()}
+  else if(id==='reset'){if(rally)checkpoint();else $('restart').click()}
+  else if(id==='center'){look=tilt=0;orbit=.43;orbitY=2.23}
+  else if(id==='down'||id==='up')shift(id==='up'?1:-1)
+  else if(id==='confirm')submit()
+  else if(id==='use')interact()
+  else if(id==='again'){if(rally)reset();else $('restart').click()}
+  else if(id==='quit')toMenu()
+  else if(onRoad&&['left','right','park','horn','ignition'].includes(id))act(id)
+  else if(id==='ignition'){if(gear==='N'||clutch>.5)engine=true;else warn(textFor('先踩离合或挂空挡，再点火','Press the clutch or select N, then start'))}
+  else $(id).click()
+ }}):null
+function touchHud(){
+ ui.update({gears:gears(),gear,kmh:abs(state.v)*3.6,wheel:state.wheel,clutch:manual&&!rally,manual,rally,signal,park,engine,cabin:!mode,
+  phase:onRoad?exam3.c.phase:'',aim:onRoad&&!mode&&kit?.focused,turned:mode!==1&&hypot(look,tilt)>.12,
+  done,next:done&&!full&&!rally&&!onRoad&&(!exam||score>=80),
+  result:resultFn?resultFn().replace(/ · R .*$/,''):'',faults:()=>Array.from($('log').children,p=>p.textContent)})
+}
+// Hold a steady frame rate on slower phones by giving up sharpness first.
+let slow=0,seen=0
+function adapt(dt){
+ if(paused||dt>.1)return
+ slow+=dt
+ if(++seen<50)return
+ if(slow/seen>1/40&&sharpness>.8){sharpness=max(.8,sharpness*.85);renderer.setPixelRatio(sharpness);rendered=''}
+ slow=seen=0
+}
 chooseBiome(params.get('biome')||0)
 if(params.get('track')==='rally'){rally=true;mode=4}
 if(params.get('track')==='road')onRoad=true
@@ -935,7 +1006,7 @@ function relabel(){
 addEventListener('langchange',relabel)
 document.documentElement.lang=lang==='en'?'en':'zh-CN'
 document.title=tr('iKun驾校 · 科目二、科目三与拉力赛')
-addTranslations(MENU_EN);addTranslations(TUTORIAL_EN)
+addTranslations(MENU_EN);addTranslations(TUTORIAL_EN);addTranslations(TOUCH_EN)
 applyDom(document.body)
 // Front end: title, main menu, pause menu and the beginner tutorial. The game keeps rendering
 // behind the menu, with the camera circling the car.
@@ -985,9 +1056,9 @@ function toMenu(){
  $('toast').textContent='';menuScene=true;mode=1;orbit=2.48;orbitY=1.41
  menu.showMain()
 }
-if(params.has('menu')||!navigator.webdriver&&![...params.keys()].length){toMenu();menu.showTitle()}
+if(params.has('menu')||!navigator.webdriver&&![...params.keys()].some(k=>!['framed','mobile','desktop'].includes(k))){toMenu();menu.showTitle()}
 // Test hook (also used to record the trailer).
-window.kemu={play,chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},get score(){return score},get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
+window.kemu={play,chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},aimOf(id){const t=kit.aimOf(id);return {dx:look-t.look,dy:tilt-t.tilt}},get score(){return score},get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
  get mode(){return mode},set mode(v){mode=v;cine=null},set night(v){if(rally)lap.night=v;else night=v;climate()},reset,checkpoint,
  // Put the car on the stage at distance s, already moving at v m/s.
  place(s,v=0){
@@ -1054,7 +1125,10 @@ function tireSlip(){
 }
 let script=null
 function frame(t){
+ // 60 fps is plenty on a phone; 120 Hz screens would only drain the battery.
+ if(touch&&t-last<14){requestAnimationFrame(frame);return}
  if(!recording)advance(min(.12,(t-last)*.001),t)
+ if(touch)adapt((t-last)*.001)
  last=t
  requestAnimationFrame(frame)
 }
@@ -1067,19 +1141,21 @@ function advance(dt,t,draw=true){
  if(!draw)return
  const skid=tireSlip()
  if(!paused&&!dialog.open)ground.update(delta,state,rally&&groundKind!=='asphalt'&&groundKind!=='wet'?0:skid,mode===3&&cine?cine:null)
- audio.update(state,active&&document.hasFocus()?+$('volume').value/100:0,skid,engine,!mode,rally?soundOf[groundKind]:season===1?'wet':'asphalt')
+ audio.update(state,active&&(touch?!document.hidden:document.hasFocus())?+$('volume').value/100:0,skid,engine,!mode,rally?soundOf[groundKind]:season===1?'wet':'asphalt')
  if(onRoad){
   city.update(exam3.c)
   rallyWeather(roadAtmosphere,false,state.x,0,state.z)
  }
  if(rally)rallyWeather(stageWorld.atmosphere(lap.s),activeNight(),state.x,height(state.z),state.z)
  hud()
+ if(touch&&!menu.isOpen())touchHud()
  document.body.classList.toggle('menuopen',menu.isOpen())
  if(menuScene&&!reducedMotion.matches){orbit+=delta*.068;orbitY=1.52+.22*sin(orbit*2.4)}
  if(tutorial.active)tutorial.tick({kmh:abs(state.v)*3.6,v:state.v,gear,gas,brake,steer:-steer,mode,signal,handbrake:!!park,paused:paused||dialog.open,dt:delta})
  // Parked cars and paused scenes do not need four identical renders on every animation frame.
  const m=state.chassis
  const stamp=[(onRoad||mode===4||rally||season===1||season===3||ground.moving())&&!paused&&!dialog.open?round(t/(rally?8:33)):0,innerWidth,innerHeight,item,mode,view.join(),look,tilt,orbit,orbitY,focus,glance,gear,park,brake>.08,signal,signal&&t%820<410,state.x,state.z,state.a,state.wheel,round(m.rpm),round(m.pitch*10000),round(m.roll*10000),round(m.lift*10000),round(state.v*100)].join('|')
- if(stamp!==rendered||recording){render();rendered=stamp}
+ if(stamp!==rendered)stale=touch?3:1
+ if(stale>0||recording){stale--;render();rendered=stamp}
 }
 requestAnimationFrame(frame)

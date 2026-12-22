@@ -1,4 +1,5 @@
 import { BIOMES } from './biomes.js';
+import { touch } from './device.js';
 
 export const MENU_EN = {
   // Brand & title screen
@@ -1884,7 +1885,7 @@ export function createMenu(o = {}) {
 
     const briefGrid = el('div', 'km-brief-grid');
     briefGrid.append(kbLine, padLine);
-    brief.append(briefGrid);
+    if (!touch) brief.append(briefGrid);
     scroll.append(brief);
 
     scroll.append(buildLicenseRow('C1 手动挡', syncRoadHints));
@@ -2572,7 +2573,7 @@ export function createMenu(o = {}) {
 
     // Section: Controls
     scroll.append(el('div', 'km-sec', tr('控制')));
-    scroll.append(
+    if (!touch) scroll.append(
       buildActionRow('输入设备与标定…', null, () => o.openDialog?.('inputs'))
     );
     scroll.append(

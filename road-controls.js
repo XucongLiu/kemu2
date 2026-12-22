@@ -1,3 +1,4 @@
+import {touch} from './device.js'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
@@ -1867,7 +1868,8 @@ export function roadControls({cockpit,tex,cam,canvas,body,act,getLang}){
   dragging=false
  }
 
- if(canvas&&typeof canvas.addEventListener==='function'){
+ // On a phone the center dot alone picks the control; a tap on a part goes through pick().
+ if(!touch&&canvas&&typeof canvas.addEventListener==='function'){
   canvas.addEventListener('pointerdown',onPointerDown,{passive:true})
   canvas.addEventListener('pointermove',onPointerMove,{passive:true})
   canvas.addEventListener('pointerup',onPointerUp,{passive:true})
@@ -1889,8 +1891,9 @@ export function roadControls({cockpit,tex,cam,canvas,body,act,getLang}){
  }
 
  const findCenterAim=()=>{
+  // Phones have no Tab key to step between overlapping levers, so there the nearest one wins.
   const direct=raycastAt(ndcCenter)
-  if(direct)return direct
+  if(direct&&!touch)return direct
   // Gentle 4.2-deg center reticle aim-assist for gamepad & keyboard looking
   let bestId=null,bestDist=.078
   for(let i=0;i<controlsList.length;i++){
@@ -1904,7 +1907,7 @@ export function roadControls({cockpit,tex,cam,canvas,body,act,getLang}){
     bestId=c.id
    }
   }
-  return bestId
+  return bestId||direct
  }
 
  const syncMatrices=()=>{
@@ -2175,11 +2178,11 @@ export function roadControls({cockpit,tex,cam,canvas,body,act,getLang}){
   placeHud(now)
  }
 
- function select(){
+ function select(at){
   if(!active)return false
   syncMatrices()
   refreshFocus()
-  const id=focusedId
+  const id=at||focusedId
   if(!id||!controlsById.has(id))return false
 
   const now=performance.now()
@@ -2209,8 +2212,21 @@ export function roadControls({cockpit,tex,cam,canvas,body,act,getLang}){
 
   lastCycleIdx=idx
   const id=ORDER[idx]
-  const ctrl=controlsById.get(id)
+  const {look,tilt}=aimOf(id)
 
+  lockedCycleId=id
+  lockedCycleAt=performance.now()
+  lockedCycleTarget={look,tilt}
+  prevCycleDist=Infinity
+  focusedId=id
+  pointerActive=false
+
+  return {look,tilt}
+ }
+
+ // Head direction that puts the center dot on a control.
+ function aimOf(id){
+  const ctrl=controlsById.get(id)
   syncMatrices()
 
   // Resolve target and driver eye in body-local space (exact even on slopes or behind eye)
@@ -2234,16 +2250,15 @@ export function roadControls({cockpit,tex,cam,canvas,body,act,getLang}){
   // Inverse of main.js Euler(-.137 + tilt, look, 0, 'YXZ'); full 360-deg via atan2
   const look=atan2(-dx,-dz)
   const tilt=clamp(atan2(dy,max(1e-5,horiz))+.137,-PI/2+.06,PI/2-.06)
-
-  lockedCycleId=id
-  lockedCycleAt=performance.now()
-  lockedCycleTarget={look,tilt}
-  prevCycleDist=Infinity
-  focusedId=id
-  pointerActive=false
-
   return {look,tilt}
  }
 
- return {update,hide,select,cycle,get focused(){return focusedId}}
+ // The control drawn at a point of the page, if any.
+ const pick=(x,y)=>{
+  if(!active||!updatePointerNdc(x,y))return null
+  syncMatrices()
+  return raycastAt(pointerNdc)
+ }
+
+ return {update,hide,select,cycle,pick,aimOf,get focused(){return focusedId}}
 }

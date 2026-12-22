@@ -5,7 +5,7 @@
 A browser driving simulator built with three.js. It runs entirely offline from `index.html`, with no install and no server. Choose a mode from the main menu.
 
 - **科目二 driving-test yard:** practise China's "Subject 2" parking and manoeuvring exam (reverse parking, parallel parking, S-curve, right-angle turn, hill start) with exam scoring, live mirrors and a first-person cabin.
-- **[科目三 road test](https://kemu2.vercel.app/?track=road)** starts with a walkaround and three lighting questions. Then drive 3.3–3.5 km in the coastal city, yield at crossings, turn, overtake, park and exit. Keyboard and mouse or a standard gamepad only.
+- **[科目三 road test](https://kemu2.vercel.app/?track=road)** starts with a walkaround and three lighting questions. Then drive 3.3–3.5 km in the coastal city, yield at crossings, turn, overtake, park and exit. Keyboard and mouse, a standard gamepad, or touch on a phone.
 - **Rally** offers eight independent circuits of 5.52–6.42 km. Each has four timing sectors, checkpoints, a minimap and its own local record. Autopilot times are excluded.
 
 **Play online:** https://xucongliu.github.io/kemu2/ (mirror: https://kemu2.vercel.app) — rally stage directly: [`?track=rally`](https://xucongliu.github.io/kemu2/?track=rally), autopilot demo: [`?track=rally&auto&cam=cine`](https://xucongliu.github.io/kemu2/?track=rally&auto&cam=cine)
@@ -27,7 +27,15 @@ A browser driving simulator built with three.js. It runs entirely offline from `
 - Single-track vehicle model on the rally stage with weight transfer, tyre slip and a friction circle. Grip changes per surface (asphalt 1.0, wet 0.74, gravel 0.62, snow 0.36). Includes a handbrake and a 5-speed auto or sequential box.
 - Layered engine sound mixed by rpm and throttle from ElevenLabs takes made for this game, plus surface-specific tyre noise, gravel chips, wind and tyre squeal.
 - Rain, snowfall and falling leaves. Tyre marks on tarmac.
+- Phone mode, chosen automatically on phones and tablets: gears along the top, analog pedals bottom left (clutch, brake and gas in C1; brake and gas in C2), an analog steering slider bottom right. Swipe the view to look around.
 - Keyboard, gamepad, or a Thrustmaster T598 wheel through a small local Python connector, with force feedback.
+
+## On a phone
+Open the same link. The page reads the browser's User-Agent and switches to phone mode; `?mobile` and `?desktop` force one or the other. The game always runs in landscape and turns itself if the phone's rotation is locked.
+- Press higher on a pedal to push harder. A thumb on the line between clutch and brake presses both.
+- The steering slider covers the full 540° each way and centers when released.
+- In 科目三, aim the center dot at a part and tap **Use**, or tap the part itself. Tap a mirror to glance at it.
+- Slower phones lose a little sharpness to keep the frame rate up.
 
 ## Controls (keyboard)
 | Key | Action |
@@ -89,7 +97,7 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 基于 three.js 的网页驾驶模拟器。打开 `index.html` 即可离线运行，无需安装或服务器。
 
 - **科目二训练场：** 倒车入库、侧方停车、曲线行驶、直角转弯、坡道定点停车与起步，带考试评分、实时后视镜和驾驶室视角。
-- **科目三** 从绕车检查和模拟灯光开始，在沿海城区完成约 3.4 公里路考。支持键鼠及标准手柄，90 分合格。
+- **科目三** 从绕车检查和模拟灯光开始，在沿海城区完成约 3.4 公里路考。支持键鼠、标准手柄和手机触屏，90 分合格。
 - **拉力赛** 有八张独立地图。赤岩峡谷、鸣沙之海、水没森林、红枫谷、霜峰垭口、午夜高架、帆影海岸、樱花岭分别计时。
 
 **在线试玩：** https://xucongliu.github.io/kemu2/ （镜像：https://kemu2.vercel.app）（直接进入拉力赛段：[`?track=rally`](https://xucongliu.github.io/kemu2/?track=rally)；自动驾驶演示：[`?track=rally&auto&cam=cine`](https://xucongliu.github.io/kemu2/?track=rally&auto&cam=cine)）
@@ -98,6 +106,7 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 
 ## 特色
 - 主菜单：科目二、科目三、拉力赛、新手教程、设置；驾驶中 Esc 打开暂停菜单；主菜单可切换中文 / English。
+- 手机模式：手机或平板打开同一网址自动进入。挡位在上方，左下是可控深浅的踏板（C1 离合、刹车、油门；C2 刹车、油门），右下滑动方向盘，滑动画面转头。`?mobile` / `?desktop` 可强制切换。
 - 新手教程十步：视角、挂挡、起步、转向、停车、转向灯、倒车、驻车。
 - 悬挂可调：弹簧刚度（1.0–3.5 Hz）与阻尼（0.20–1.00），预设舒适、标准、运动、赛道。
 - 驾驶室视角配三面实时后视镜，另有跟车与俯视视角，支持昼夜切换与车灯。
