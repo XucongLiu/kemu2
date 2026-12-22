@@ -79,7 +79,7 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--heat)}
 @media(max-width:1250px){#badge,header h1{display:none}header button,header select{padding:8px 6px}}
 @media(max-width:1050px){header{flex-wrap:wrap}#map{top:calc(2.4vh + 80px)}}
 @media(max-width:800px){header{justify-content:center}#map{top:114px;width:min(190px,29vw)}}
-</style><link rel="stylesheet" href="hud.css"><link rel="stylesheet" href="driving.css"><link rel="stylesheet" href="touch.css?v=1">
+</style><link rel="stylesheet" href="hud.css"><link rel="stylesheet" href="driving.css"><link rel="stylesheet" href="touch.css?v=2"><link rel="stylesheet" href="stage.css?v=1">
 <canvas></canvas><header><div class="cluster" id="topLeft"><svg id="badge" viewBox="0 0 40 30"><path d="M0 26L14 3l6 10-4 6-2-4-7 11zm12 0L27 1l13 25H24l-3-6h9l-3-6-8 12z"/></svg><h1>iKun驾校<small>科目二  /  训练场</small></h1><select id="license"><option>C2 自动挡</option><option>C1 手动挡</option></select><select id="track"><option>单项练习</option><option>全场连练</option><option>拉力赛段</option><option>科目三</option></select><select id="item"></select><button id="exam">模拟考试</button></div><div class="tools"><button id="camera">驾驶室 C</button><button id="env">春 · 晴</button><button id="adjust">座椅与后视镜</button><button id="device">输入设置</button></div></header>
 <svg id="map" viewBox="-53 -45 94 69" aria-label="全场路线 · 北朝上"></svg><button hidden id="ffStop">F8 停止力反馈</button><div id="guide"><b id="title"></b><div id="task"></div><div id="status"></div><div id="result"></div><div id="log"></div></div>
 <div id="toast"></div>
@@ -109,4 +109,4 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--heat)}
 <div id="bindingStatus">按下方向盘按键进行测试</div><div id="binds"></div><button id="factory">恢复 PC 默认分配</button></details>
 <p>C2：踩住制动换挡，松刹车缓行。数字 1–4 对应 P、R、N、D。C1：Shift 离合器，0 空挡，1–5 前进挡，B 倒挡，I 点火。按 Esc 暂停，H 精简界面。模拟考试仅作训练参考。</p></div>
 <div id="views"><h3>驾驶位置与镜面调节</h3><p>鼠标拖动驾驶室画面转头，双击回正。三面镜子实时显示车辆后方。单位为厘米和度。</p><div id="sliders"></div><button id="defaults">恢复默认</button></div></dialog>
-<script src="sim.js?v=rally1"></script></html>
+<script src="sim.js?v=rally2"></script></html>

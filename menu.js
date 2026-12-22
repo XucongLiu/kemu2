@@ -94,6 +94,7 @@ export const MENU_EN = {
   '刚度越高车身侧倾和点头越小；阻尼越高回弹越快停止。': 'Higher stiffness reduces body roll and pitch; higher damping settles rebounds faster.',
   '声音': 'Audio',
   '音乐音量': 'Music',
+  '领航员音量': 'Co-driver voice',
   '车辆音量': 'Car sounds',
   '考试提示': 'Exam HUD',
   '扣分醒目提示': 'Prominent scoring alerts',
@@ -834,6 +835,13 @@ const CSS = `
   font-size:12px;color:var(--km-muted);letter-spacing:.03em;
 }
 
+#kmenu .km-goals{display:flex;gap:11px;margin:0 auto 0 4px;color:var(--km-sand);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+#kmenu .km-goal::before,#kmenu .km-best-strip:not([data-medal=""]) .km-best-val::before{
+  content:'';display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:50%;background:#c9793f;
+}
+#kmenu .km-goal.km-gold::before,#kmenu .km-best-strip[data-medal=gold] .km-best-val::before{background:#ffc83d}
+#kmenu .km-goal.km-silver::before,#kmenu .km-best-strip[data-medal=silver] .km-best-val::before{background:#cfd8e2}
+
 /* Sleek small control hints at bottom */
 #kmenu .km-hint{
   flex:0 0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
@@ -1380,6 +1388,7 @@ export function createMenu(o = {}) {
       damping: clamp(roundTo(Number.isFinite(raw.damping) ? raw.damping : 0.65, 2), 0.2, 1.0),
       volume: clamp(Math.round(Number.isFinite(raw.volume) ? raw.volume : 45), 0, 100),
       music: clamp(Math.round(Number.isFinite(raw.music) ? raw.music : 40), 0, 100),
+      voice: clamp(Math.round(Number.isFinite(raw.voice) ? raw.voice : 80), 0, 100),
       season: clamp(Math.round(Number.isFinite(raw.season) ? raw.season : 0), 0, 3),
       night: Boolean(raw.night),
       alerts: raw.alerts === undefined ? true : Boolean(raw.alerts),
@@ -1963,7 +1972,8 @@ export function createMenu(o = {}) {
     const bestStrip = el('div', 'km-best-strip');
     const bestKey = el('span', 'km-best-key', tr('最佳成绩'));
     const bestVal = el('span', 'km-best-val', '');
-    bestStrip.append(bestKey, bestVal);
+    const goalsEl = el('span', 'km-goals');
+    bestStrip.append(bestKey, goalsEl, bestVal);
 
     let swapRaf = 0;
 
@@ -2015,6 +2025,16 @@ export function createMenu(o = {}) {
       });
 
       const best = o.best?.(biomeIdx);
+      const medals = o.medals?.(biomeIdx);
+      bestStrip.dataset.medal = medals?.won || '';
+      goalsEl.replaceChildren(
+        ...(medals?.goals || []).map((g) => {
+          const e = el('span', `km-goal km-${g.id}`, g.time);
+          e.title = g.name;
+          e.setAttribute('aria-label', `${g.name} ${g.time}`);
+          return e;
+        })
+      );
       if (best) {
         bestVal.textContent = String(best);
         bestVal.classList.remove('km-best-empty');
@@ -2365,7 +2385,8 @@ export function createMenu(o = {}) {
 
     // Section: Audio
     scroll.append(el('div', 'km-sec', tr('声音')));
-    for (const [key, label] of [['music', '音乐音量'], ['volume', '车辆音量']]) {
+    for (const [key, label] of [['music', '音乐音量'], ['volume', '车辆音量'], ['voice', '领航员音量']]) {
+      if (key === 'voice' && getLang() === 'en') continue; // recorded in Chinese only so far
       const row = el('div', 'km-row');
       const top = el('div', 'km-row-top');
       top.append(el('span', 'km-row-label', tr(label)));

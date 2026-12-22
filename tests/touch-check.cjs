@@ -106,7 +106,8 @@ const PIXEL='Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML
 
  async function rally(){
   const d=await phone(780,360,PIXEL)
-  await d.get(()=>kemu.play({kind:'rally',license:'C2',biome:0}));await d.wait(500)
+  await d.get(()=>kemu.play({kind:'rally',license:'C2',biome:0}))
+  await d.game.waitForFunction(()=>kemu.lap.running,null,{timeout:15000})
   await d.down(1,'[data-pedal=gas]',.5,.1)
   await d.game.waitForFunction(()=>kemu.state.v*3.6>45,null,{timeout:15000})
   const kmh=await d.get(()=>kemu.state.v*3.6)
@@ -122,6 +123,16 @@ const PIXEL='Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML
    if(lang==='en'){await d.get(()=>[...document.querySelectorAll('#kmenu .km-lang-btn')].find(b=>b.textContent==='EN')?.click())}
    for(const cfg of [{kind:'yard',license:'C1',mode:'full'},{kind:'yard',license:'C2',mode:'single',item:0},{kind:'rally',license:'C1',biome:1},{kind:'road',license:'C1'}]){
     await d.get(c=>kemu.play(c),cfg);await d.wait(250)
+    // The co-driver's card keeps clear of everything, whatever the bend is called.
+    if(cfg.kind==='rally')for(const biome of [0,1,2])out.push(...await d.get(([w,l,biome])=>{
+     const bad=[];kemu.play({kind:'rally',license:'C1',biome});kemu.hud();const notes=kemu.codriver.notes
+     for(const n of notes){
+      kemu.place(n.s-90,20);kemu.hud();const a=document.querySelector('.s-note').getBoundingClientRect()
+      if(!a.width)bad.push('no card')
+      for(const q of ['#guide','#map','.t-gears','.t-tools']){const b=document.querySelector(q).getBoundingClientRect();if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1)bad.push([w,l,biome,q,document.querySelector('.s-note').textContent])}
+     }
+     return bad
+    },[w,lang,biome]))
     out.push(...await d.get(([w,h,l,k])=>{
      const e=[...document.querySelectorAll('#touch button,.t-pedal,.t-steer,#guide,#map')].filter(e=>e.offsetWidth||e.id==='map'&&getComputedStyle(e).display!=='none')
       .map(e=>[e.dataset.id||e.dataset.pedal||e.id||e.className||e.textContent,e.getBoundingClientRect()]),bad=[]

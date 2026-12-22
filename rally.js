@@ -1471,9 +1471,14 @@ export function rallyStage({ scene, tex, random, biome = 0 }) {
       d: `M 0 ${(-42 * sc).toFixed(1)} L ${(26 * sc).toFixed(1)} ${(28 * sc).toFixed(1)} L 0 ${(14 * sc).toFixed(1)} L ${(-26 * sc).toFixed(1)} ${(28 * sc).toFixed(1)} Z`,
       fill: '#ff3b30', stroke: '#ffffff', 'stroke-width': (6 * sc).toFixed(1), 'stroke-linejoin': 'round',
     })
-    svg.appendChild(marker)
+    const ghost = el('circle', { r: (24 * sc).toFixed(1), fill: '#8fe3ff', stroke: '#0b1016', 'stroke-width': (6 * sc).toFixed(1), display: 'none' })
+    svg.append(ghost, marker)
     const R2D = 180 / PI
-    return state => marker.setAttribute('transform', `translate(${(state.x || 0).toFixed(1)} ${(state.z || 0).toFixed(1)}) rotate(${(-(state.a || 0) * R2D).toFixed(1)})`)
+    return (state, other) => {
+      ghost.setAttribute('display', other ? 'inline' : 'none')
+      if (other) { ghost.setAttribute('cx', other.x.toFixed(1)); ghost.setAttribute('cy', other.z.toFixed(1)) }
+      marker.setAttribute('transform', `translate(${(state.x || 0).toFixed(1)} ${(state.z || 0).toFixed(1)}) rotate(${(-(state.a || 0) * R2D).toFixed(1)})`)
+    }
   }
 
   // --- 13. Elaborate Landmarks & Roadside Foliage Hook (landmarks.js) ---

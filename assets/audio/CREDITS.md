@@ -14,11 +14,13 @@
 | skid.mp3 | Tyre squeal, cut from "Chrysler LHS tire squeal 02" by audible-edge | [Freesound 71737](https://freesound.org/people/audible-edge/sounds/71737/), CC0 |
 | music-menu.mp3 | Menu music, "Funked Up" by Joth (looped on its 8-beat phrases) | [OpenGameArt](https://opengameart.org/content/funked-up), CC0 |
 | music-rally.mp3 / music-final.mp3 | Rally music, "Pure Raceway" and "Pure Raceway (Climax)" by MintoDog | [OpenGameArt](https://opengameart.org/content/pure-raceway), CC0 |
+| voice-dongbei.mp3 | Co-driver in north-eastern Chinese, 63 pieces (voice-dongbei.json) | ElevenLabs v4, library voice "HanBABA" |
 
-The ElevenLabs takes were generated with the project owner's ElevenLabs account (flow "Kemu2 Sedan").
+The ElevenLabs takes were generated with the project owner's ElevenLabs account (flows "Kemu2 Sedan" and "Rally co-driver samples").
 Use of ElevenLabs output is governed by the account's ElevenLabs plan terms.
 
 `tools/pack-engine.py` follows the rpm through each recording and cuts loops of constant rpm; `audio.js`
 crossfades the two nearest to the engine's rpm. Turbo, blow-off, exhaust bangs and gear whine are synthesized. After changing a file here, run
 `npm run sounds` to re-pack `sounds.js`, then `npm run build`. The music is packed separately by
-`tools/pack-music.py` into `music-*.js`, which the game loads only when a track is first needed.
+`tools/pack-music.py` into `music-*.js`, which the game loads only when a track is first needed. The co-driver's takes are cut by
+`tools/cut-voice.py` and packed by `tools/pack-voice.cjs` into `voice-*.js`, loaded with the first stage.

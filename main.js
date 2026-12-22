@@ -10,7 +10,9 @@ import {route,layouts,approach,nav} from './layout.js'
 import {wheelControls} from './wheel-controls.js'
 import {chassis,dynamics} from './dynamics.js'
 import {rallyStage} from './rally.js'
-import {BIOMES} from './biomes.js'
+import {BIOMES,goals,medalOf} from './biomes.js'
+import {coDriver,beep} from './pace.js'
+import {recorder,replay,ghostCar} from './ghost.js'
 import {roadWorld} from './road-world.js'
 import {roadControls} from './road-controls.js'
 import {roadExam} from './road-exam.js'
@@ -204,6 +206,7 @@ const mirrors=[-1,0,1].map(s=>{
 // Phones refresh one mirror per frame; stale counts the frames until all three are current.
 let mirrorTurn=0,stale=0
 const glassAt=[]
+const ghost=ghostCar({scene,car,parts:[outside,...tires]})
 const defaults=[119,0,69,23,22,23,22,0,5]
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem('k2'+k))??d}catch{return d}}
 const save=(k,v)=>{try{localStorage.setItem('k2'+k,JSON.stringify(v))}catch{}}
@@ -319,7 +322,9 @@ let paused=false,focus=0,glance=0,noticeUntil=0
 function notice(msg){$('toast').textContent=msg;noticeUntil=now()+1650}
 const force=steeringFeel({$,local,read,save,notice})
 const ground=surfaces({scene,tex,height,random}),audio=acoustics(),tunes=music()
-let musicVolume=read('music',40)
+let musicVolume=read('music',40),voiceVolume=read('voice',80)
+const HOLD=3.7,JUMP=5 // seconds from the start line to green, and the penalty for leaving early
+const codriver=coDriver({text:(zh,en)=>textFor(zh,en),english:()=>lang==='en',context:()=>audio.context})
 const roadAtmosphere={cloud:.22,fog:new T.Color(0xffe6c6),density:.0048,sun:new T.Color(0xffdfad),sunI:2.45,amb:1.04}
 let alerts=read('alerts',true)
 const activeNight=()=>rally?(lap.night??BIOMES[biome].night):onRoad?false:night
@@ -669,12 +674,15 @@ function reset(fresh=true){
  if(rally){
   const w=rallyWorld(),[x,z,a]=w.pose(6)
   state={x,z,a,v:0,vy:0,r:0,k:0,wheel:0,c:1,chassis:rallyChassis()}
-  lap={time:0,running:false,dist:6,s:6,i:-1,zone:0,gate:0,splits:[],hits:0,best:read(bestKey(),null),bestSplits:read(bestKey()+':splits',[])}
+  lap={time:0,running:false,dist:6,s:6,i:-1,zone:0,gate:0,splits:[],hits:0,best:read(bestKey(),null),bestSplits:read(bestKey()+':splits',[]),count:HOLD,jumped:false,tape:recorder(),ghost:null,gap:null}
+  const saved=read(bestKey()+':ghost',null);if(saved)lap.ghost=replay(saved,w)
+  codriver.load(w)
   w.group.visible=true
  }else{
   const [x,z,a]=onRoad?[5.96,0,0]:full?[-39,-12,0]:start[item]
   state={x,z,a,v:0,k:0,wheel:0,c:1,chassis:chassis()}
   if(stageWorld)stageWorld.group.visible=false
+  ghost.hide()
  }
  stage(rally||onRoad);ground.stage(rally||onRoad)
  started=done=park=wasMoving=false;focus=phase=elapsed=signal=stopTime=look=tilt=until=0;engine=true
@@ -770,9 +778,22 @@ function autopilot(){
 }
 function rallyStep(dt){
  const s=state,w=stageWorld,hand=park||handHeld||keys.has(' ')||!touch&&wheel.held('4')
+ const waiting=lap.count>0&&!lap.running
+ if(waiting){
+  if(auto){gas=0;brake=1}
+  const was=Math.ceil(lap.count);lap.count-=dt
+  const n=Math.ceil(lap.count)
+  if(n<was&&n<4&&!recording)beep(audio.context,n<1,+$('volume').value/100*(touch?.5:.22))
+  if(n<1){
+   lap.running=started=true;lap.time=lap.jumped?JUMP:0
+   if(!(lap.jumped&&codriver.talking))codriver.say(['go'],textFor('出发','Go'),recording?0:voiceVolume/100)
+  }
+ }else if(lap.count>-2)lap.count-=dt
  lastX=s.x;lastZ=s.z
  groundKind=w.surfaceAt(s.x,s.z,lap.i).kind
- rallyDynamics(s,dt,{wb,maxSteer,manual,gear,gas,brake,steer,handbrake:hand?1:0,wheelDevice:auto||src.selectedIndex>1&&!!pad,engine,height,surface:(x,z)=>w.surfaceAt(x,z,lap.i)})
+ rallyDynamics(s,dt,{wb,maxSteer,manual,gear,gas,brake,steer,handbrake:hand?1:0,wheelDevice:auto||piloted||src.selectedIndex>1&&!!pad,engine,height,surface:(x,z)=>w.surfaceAt(x,z,lap.i)})
+ // On the line the car stays put while the handbrake is on, so the engine can be revved.
+ if(waiting&&(hand||gas<.08)&&!lap.jumped){s.x=lastX;s.z=lastZ;s.v=s.vy=s.r=0}
  if(w.collide(s.x,s.z,1.05)){
   s.x=lastX;s.z=lastZ;s.v*=-.2;s.vy=0;s.r=0
   if(performance.now()>until-1600){lap.hits++;lap.impact=now();warn(tr('撞上障碍物'))}
@@ -782,9 +803,10 @@ function rallyStep(dt){
  let ds=loc.s-lap.s;if(ds>L/2)ds-=L;if(ds<-L/2)ds+=L
  lap.s=loc.s
  if(abs(ds)<40)lap.dist+=ds
- if(!lap.running&&!done&&(gas>.08||abs(s.v)>3)){lap.running=started=true}
+ if(waiting&&!lap.jumped&&lap.dist>6.6){lap.jumped=true;soundCue('penalty');notice(textFor('抢跑 · 罚时 5 秒','Jump start · 5 s penalty'))}
+ if(done)lap.over=(lap.over||0)+dt
  if(lap.running&&!done){
-  lap.time+=dt
+  lap.time+=dt;lap.tape.add(lap.time,s)
   const gates=w.zoneStarts
   while(lap.gate<3&&lap.dist>=gates[lap.gate+1]){
    lap.gate++;lap.splits.push(lap.time)
@@ -795,7 +817,9 @@ function rallyStep(dt){
    done=true;lap.running=false
    const t=lap.time,best=lap.best
    if(!auto&&!recording&&(!best||t<best)){save(bestKey(),t);save(bestKey()+':splits',lap.splits);lap.best=t}
-   resultFn=()=>{if(auto)return textFor('自动驾驶演示 · ','Demo lap · ')+clock(t);const detail=best?(t<best?tr('新纪录！'):tr('最佳 {time}',{time:clock(best)})):tr('首次完赛');return tr('完赛 · {time}  ·  {detail}  ·  按 R 重跑',{time:clock(t),detail})}
+   if(!auto&&!recording&&(!lap.ghost||t<lap.ghost.time))save(bestKey()+':ghost',lap.tape.pack(t))
+   lap.end={t,best,medal:auto?'':medalOf(BIOMES[biome],t)}
+   resultFn=()=>{if(auto)return textFor('自动驾驶演示 · ','Demo lap · ')+clock(t);const detail=(lap.end.medal?medalName(lap.end.medal)+'  ·  ':'')+(best?(t<best?tr('新纪录！'):tr('最佳 {time}',{time:clock(best)})):tr('首次完赛'));return tr('完赛 · {time}  ·  {detail}  ·  按 R 重跑',{time:clock(t),detail})}
    $('result').textContent=resultFn()
   }
  }
@@ -804,14 +828,15 @@ function rallyStep(dt){
  if(abs(loc.lateral)>38)warn(tr('已偏离赛道 · 按 R 回到检查点'))
 }
 // R on the stage: back onto the road at the last gate passed (or the start); the clock keeps running.
+const medalName=id=>({gold:textFor('金牌','Gold'),silver:textFor('银牌','Silver'),bronze:textFor('铜牌','Bronze')})[id]??textFor('未获奖牌','No medal')
 function checkpoint(){
  if(!rally)return
- if(done){reset();return}
+ if(done||!lap.running){reset();return}
  drone=null;cine=null
  const w=stageWorld,s=w.zoneStarts[lap.gate]+(lap.gate?8:6),[x,z,a]=w.pose(s)
  Object.assign(state,{x,z,a,v:0,vy:0,r:0,k:0,wheel:0});state.chassis=rallyChassis()
  lap.i=-1;lap.s=s;lap.dist=s;if(lap.running)lap.time+=5
- notice(tr(lap.running?'回到检查点 · 罚时 5 秒':'回到起点'))
+ notice(tr('回到检查点 · 罚时 5 秒'));codriver.back()
 }
 function penalty(msg,n,en){
  if(en)addTranslations({[msg]:en})
@@ -916,9 +941,34 @@ function finish(){
  resultFn=()=>tr('全场完成 · {score} 分 · 按 R 再练',{score})
  $('result').textContent=resultFn()
 }
+// Ghost, co-driver, countdown and finish card.
+function stageHud(){
+ const on=rally&&!menuScene
+ if(on&&lap.ghost&&!auto&&(lap.running||done)){
+  lap.pose=lap.ghost.pose(lap.time+(lap.over||0))
+  ghost.show(lap.pose,hypot(lap.pose.x-state.x,lap.pose.z-state.z),height)
+  if(lap.pose.over)lap.pose=null
+  if(lap.running&&now()>(lap.gapAt??0)){lap.gap=lap.ghost.gap(lap.dist,lap.time);lap.gapAt=now()+200}
+ }else{ghost.hide();lap.pose=null}
+ if(!on){codriver.update({on:false});return}
+ const end=done&&lap.end,b=BIOMES[biome]
+ if(paused)codriver.hush()
+ const {grip,lateral}=stageWorld.surfaceAt(state.x,state.z,lap.i)
+ codriver.update({on,dist:lap.dist,length:stageWorld.length,lateral,v:abs(state.v),grip,time:lap.time,hits:lap.hits,paused,auto,count:lap.running&&lap.count>0?-9:lap.count,running:lap.running&&!paused,done,
+  jumped:lap.jumped,hint:textFor('绿灯亮起再走 · 抢跑罚 5 秒','Go on green · Jumping costs 5 s'),
+  volume:recording||!(touch?!document.hidden:document.hasFocus())?0:voiceVolume/100,gap:lap.running?lap.gap:null,cabin:!mode,
+  end:end&&{key:[biome,end.t,auto].join(),medal:end.medal,record:!!end.best&&end.t<end.best,name:mapName()+(auto?textFor(' · 自动驾驶演示',' · Demo lap'):' · '+medalName(end.medal)),time:clock(end.t),
+   detail:auto?'':(end.best?end.t<end.best?tr('新纪录！')+'  −'+(end.best-end.t).toFixed(1)+textFor(' 秒',' s'):tr('最佳 {time}',{time:clock(end.best)}):tr('首次完赛'))+nextGoal(b,end),
+   goals:goals(b).map(g=>({...g,won:!auto&&end.t<=g.time,name:medalName(g.id),time:clock(g.time)})),keys:textFor('R 再来一次　Esc 菜单','R to run again　Esc for menu')}})
+}
+function nextGoal(b,end){
+ const g=goals(b).reverse().find(g=>end.t>g.time)
+ return g?'　'+textFor('距'+medalName(g.id)+'还差 '+(end.t-g.time).toFixed(1)+' 秒',(end.t-g.time).toFixed(1)+' s from '+medalName(g.id).toLowerCase()):''
+}
 function hud(){
  if(full)updateNav(state,item)
- if(rally)rallyNav?.(state)
+ if(rally)rallyNav?.(state,lap.pose)
+ stageHud()
  if(!paused&&!menuScene){
   document.documentElement.style.setProperty('--rpm',clamp(state.chassis.rpm/(rally?7400:6300),0,1).toFixed(2))
  }
@@ -933,9 +983,9 @@ function hud(){
  if(rally){
   const L=stageWorld.length,b=lap.bestSplits
   $('title').textContent=mapName()+'   /   0'+(lap.zone+1)
-  $('task').textContent=block?tr('请打开输入设置，连接设备并标定'):performance.now()<until?warning:!lap.running&&!done?tr('踩油门出发 · 空格 手刹 · R 回检查点'):
+  $('task').textContent=block?tr('请打开输入设置，连接设备并标定'):performance.now()<until?warning:!lap.running&&!done?tr('按住空格可以先给油 · 绿灯起步'):
    tr('赛段 {n} / 4',{n:lap.gate+1})+'  ·  '+(max(0,lap.dist)/1000).toFixed(2)+' / '+(L/1000).toFixed(2)+' km'
-  $('status').textContent=tr('用时 {time}',{time:clock(lap.time)})+(lap.splits.length?'  ·  '+tr('分段 {splits}',{splits:lap.splits.map((t,i)=>clock(t)+(b[i]?'('+(t<b[i]?'−':'+')+abs(t-b[i]).toFixed(1)+')':'')).join(' ')}):'')+(lap.best?'  ·  '+tr('最佳 {time}',{time:clock(lap.best)}):'')+'  ·  '+(state.chassis.autoGear>0?tr('挡位 {g}',{g:state.chassis.autoGear}):gear)
+  $('status').textContent=tr('用时 {time}',{time:clock(lap.time)})+(lap.splits.length&&!touch?'  ·  '+tr('分段 {splits}',{splits:lap.splits.map((t,i)=>clock(t)+(b[i]?'('+(t<b[i]?'−':'+')+abs(t-b[i]).toFixed(1)+')':'')).join(' ')}):'')+(lap.best&&!touch?'  ·  '+tr('最佳 {time}',{time:clock(lap.best)}):'')+'  ·  '+(state.chassis.autoGear>0?tr('挡位 {g}',{g:state.chassis.autoGear}):gear)
   return
  }
  $('task').textContent=block?tr('请打开输入设置，连接设备并标定'):performance.now()<until?warning:!engine?tr('已熄火 · 踩离合按 I'):gear==='P'?tr(src.selectedIndex>1?'踩住制动，按 ○ 倒挡或 × 前进':src.selectedIndex===1?'踩住制动，按 LB / RB 换挡':'踩住 S 制动，按 2 倒挡或 4 前进挡'):tr(guide)
@@ -963,7 +1013,8 @@ function touchHud(){
  ui.update({gears:gears(),gear,kmh:abs(state.v)*3.6,wheel:state.wheel,clutch:manual&&!rally,manual,rally,signal,park,engine,cabin:!mode,
   phase:onRoad?exam3.c.phase:'',aim:onRoad&&!mode&&kit?.focused,turned:mode!==1&&hypot(look,tilt)>.12,
   done,next:done&&!full&&!rally&&!onRoad&&(!exam||score>=80),
-  result:resultFn?resultFn().replace(/ · R .*$/,''):'',faults:()=>Array.from($('log').children,p=>p.textContent)})
+  result:resultFn?resultFn().replace(/ · R .*$/,''):'',medal:rally&&lap.end?.medal||'',
+  faults:()=>rally?goals(BIOMES[biome]).map(g=>medalName(g.id)+'  '+clock(g.time)):Array.from($('log').children,p=>p.textContent)})
 }
 // Hold a steady frame rate on slower phones by giving up sharpness first.
 let slow=0,seen=0
@@ -1018,12 +1069,14 @@ let menuScene=false
 const menu=createMenu({tr,getLang:()=>lang,setLang,start:play,
  items:l=>names.slice(0,l==='C1'?5:4),
  best:(i=biome)=>{const b=read(bestKey(i),null);return b==null?null:clock(b)},
- getSettings:()=>({alerts,spring:suspension.hz,damping:suspension.zeta,volume:+$('volume').value,music:musicVolume,season,night}),
+ getSettings:()=>({alerts,spring:suspension.hz,damping:suspension.zeta,volume:+$('volume').value,music:musicVolume,voice:voiceVolume,season,night}),
+ medals:(i=biome)=>({won:medalOf(BIOMES[i],read(bestKey(i),null)),goals:goals(BIOMES[i]).map(g=>({id:g.id,name:medalName(g.id),time:clock(g.time)}))}),
  setSettings(p){
   if(p.alerts!=null){alerts=!!p.alerts;save('alerts',alerts);$('deductions').classList.toggle('small',!alerts)}
   if(p.spring!=null||p.damping!=null){setSuspension(p.spring??suspension.hz,p.damping??suspension.zeta);save('suspension',{hz:suspension.hz,zeta:suspension.zeta})}
   if(p.volume!=null){$('volume').value=p.volume;$('volume').oninput()}
   if(p.music!=null){musicVolume=p.music;save('music',musicVolume)}
+  if(p.voice!=null){voiceVolume=p.voice;save('voice',voiceVolume)}
   if(p.season!=null){season=p.season;if(!rally&&!onRoad)ground.setSeason(season)}
   if(p.night!=null)night=!!p.night
   if(p.season!=null||p.night!=null)climate()
@@ -1061,18 +1114,18 @@ function toMenu(){
 }
 if(params.has('menu')||!navigator.webdriver&&![...params.keys()].some(k=>!['framed','mobile','desktop'].includes(k))){toMenu();menu.showTitle()}
 // Test hook (also used to record the trailer).
-window.kemu={play,get music(){return [tunes.track,tunes.level]},chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},aimOf(id){const t=kit.aimOf(id);return {dx:look-t.look,dy:tilt-t.tilt}},get score(){return score},get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
+window.kemu={play,hud,pilot(){piloted=true;autopilot();return {}},get codriver(){return codriver},get ghost(){return ghost},get music(){return [tunes.track,tunes.level]},chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},aimOf(id){const t=kit.aimOf(id);return {dx:look-t.look,dy:tilt-t.tilt}},get score(){return score},get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
  get mode(){return mode},set mode(v){mode=v;cine=null},set night(v){if(rally)lap.night=v;else night=v;climate()},reset,checkpoint,
  // Put the car on the stage at distance s, already moving at v m/s.
  place(s,v=0){
   const w=rallyWorld(),[x,z,a]=w.pose(s)
   Object.assign(state,{x,z,a,v,vy:0,r:0,k:0,wheel:0});state.chassis=rallyChassis();state.chassis.rpm=1500+v*60
-  Object.assign(lap,{i:-1,s,dist:s,zone:w.zoneAt(s),running:true});done=false;cine=null;ground.setSeason(BIOMES[biome].weather);climate()
+  Object.assign(lap,{i:-1,s,dist:s,zone:w.zoneAt(s),running:true,count:-9});done=false;cine=null;ground.setSeason(BIOMES[biome].weather);climate()
  },
  // Yard set-up for the trailer's opening shot.
  yard(i,g){rally=false;full=false;$('track').selectedIndex=0;$('license').selectedIndex=0;license();item=i;reset();gear=g},
  set rally(v){rally=v;full=false;script=null;license()},
- set drive(f){script=f},
+ set drive(f){script=f;piloted=false},
  set look(v){look=v},set orbit(v){orbit=v},set orbitY(v){orbitY=v},
  // Roadside camera ahead metres up the road, side metres off the centreline, h metres up.
  shoot(ahead,side,h=1.5,hold=false){mode=3;cine=pickCine(ahead,side,h);cine.hold=hold;return clearView(cine,ahead,hold)},
@@ -1126,7 +1179,7 @@ function tireSlip(){
  const emergency=(max(brake,ch.brake,park?1:0)-.7)*3.5*clamp((speed-.48)/1.7,0,1)
  return clamp(max(turn,emergency),0,1)
 }
-let script=null
+let script=null,piloted=false
 function frame(t){
  // 60 fps is plenty on a phone; 120 Hz screens would only drain the battery.
  if(touch&&t-last<14){requestAnimationFrame(frame);return}
@@ -1144,10 +1197,10 @@ function advance(dt,t,draw=true){
  if(!draw)return
  const skid=tireSlip()
  if(!paused&&!dialog.open)ground.update(delta,state,rally&&groundKind!=='asphalt'&&groundKind!=='wet'?0:skid,mode===3&&cine?cine:null)
- audio.update(state,active&&(touch?!document.hidden:document.hasFocus())?+$('volume').value/100:0,skid,engine,!mode,rally?soundOf[groundKind]:season===1?'wet':'asphalt',rally)
+ audio.update(state,active&&(touch?!document.hidden:document.hasFocus())?+$('volume').value/100*(codriver.talking?.6:1):0,skid,engine,!mode,rally?soundOf[groundKind]:season===1?'wet':'asphalt',rally)
  // Music plays in the menu and on rally stages only: the yard and the road test stay quiet, like the real exam.
  tunes.update(audio.context,recording?null:menuScene?'menu':rally?lap.gate>2?'final':'rally':null,
-  (touch?!document.hidden:document.hasFocus())?musicVolume/100*(paused&&!menuScene?.4:1):0)
+  (touch?!document.hidden:document.hasFocus())?musicVolume/100*(paused&&!menuScene?.4:codriver.talking?.55:1):0)
  if(onRoad){
   city.update(exam3.c)
   rallyWeather(roadAtmosphere,false,state.x,0,state.z)

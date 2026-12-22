@@ -183,7 +183,7 @@ export const EN={
  'W / S 油门制动　A / D 转向　Q / E 灯':'W / S Gas & brake · A / D Steer · Q / E Indicators',
  '转向 {steer}°  油 {gas}%  刹 {brake}%':'Steer {steer}°  Gas {gas}%  Brake {brake}%',
  '请打开输入设置，连接设备并标定':'Open Input settings to connect and calibrate your device',
- '踩油门出发 · 空格 手刹 · R 回检查点':'Press throttle to start · Space Handbrake · R Checkpoint',
+ '按住空格可以先给油 · 绿灯起步':'Hold Space to rev · Go on green',
  '赛段 {n} / 4':'Sector {n} / 4',
  '用时 {time}':'Time {time}',
  '分段 {splits}':'Splits {splits}',

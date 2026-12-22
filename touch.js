@@ -102,7 +102,7 @@ export function touchControls(o){
   show('use',road&&s.cabin&&drive&&!['walk','close'].includes(road))
   label('use',text('操作','Use'));lit('use',s.aim)
   set('done',s.done?s.result:'',v=>{
-   q('.t-done').hidden=!v;q('.t-done p').textContent=v
+   q('.t-done').hidden=!v;q('.t-done').dataset.medal=s.medal||'';q('.t-done p').textContent=v
    q('.t-done ul').replaceChildren(...(v?s.faults():[]).slice(0,4).map(f=>{const li=document.createElement('li');li.textContent=f;return li}))
   })
   show('next',s.next)

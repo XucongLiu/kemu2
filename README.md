@@ -25,6 +25,8 @@ A browser driving simulator built with three.js. It runs entirely offline from `
 - Adjustable suspension: spring stiffness (1.0–3.5 Hz) and damping (0.20–1.00), with Comfort, Standard, Sport and Track presets.
 - Cabin view with three real-time mirrors, a chase camera and a top-down view. Day/night with headlights.
 - A 300 hp four-wheel-drive rally car (0–100 km/h in about 4 s) on a single-track vehicle model with weight transfer, tyre slip and a friction circle. Grip changes per surface (asphalt 1.0, wet 0.74, gravel 0.62, snow 0.36). Includes a handbrake and a 5-speed auto or sequential box.
+- A co-driver calls every bend in Chinese or English, timed from your speed and the grip, with an icon card on screen. The notes are read off the road itself. In Chinese the calls are spoken in 东北话 (north-eastern dialect), with remarks when you crash, go off or lose time to your ghost. In English the calls are on screen only for now.
+- 3-2-1 start with a jump-start penalty, bronze, silver and gold times on every stage, and a ghost of your best run with a live gap.
 - Engine sound from loops cut out of real recordings at 16 engine speeds and blended by rpm and throttle. The rally car adds turbo whistle, blow-off, exhaust bangs and gear whine. Plus surface-specific tyre noise, gravel chips, wind and tyre squeal.
 - Music in the menu and on rally stages, with a faster version for the last sector and its own volume slider. CC0 tracks by Joth and MintoDog ([credits](assets/audio/CREDITS.md)). The yard and the road test stay quiet, like the real exam.
 - Rain, snowfall and falling leaves. Tyre marks on tarmac.
@@ -113,6 +115,8 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 - 悬挂可调：弹簧刚度（1.0–3.5 Hz）与阻尼（0.20–1.00），预设舒适、标准、运动、赛道。
 - 驾驶室视角配三面实时后视镜，另有跟车与俯视视角，支持昼夜切换与车灯。
 - 拉力赛车约 300 马力、四轮驱动，0–100 km/h 约 4 秒。采用单轨车辆模型，模拟载荷转移、轮胎侧偏与摩擦圆。各路面抓地不同（柏油 1.0、湿地 0.74、砂石 0.62、积雪 0.36），带手刹，以及 5 挡自动或序列式变速箱。
+- 领航员用中文或英文播报每个弯道，按车速和抓地力提前提醒，画面上同步显示路书图标。路书直接由赛道曲率生成。中文语音为东北话，撞车、冲出赛道、落后幽灵车时还会念叨几句。英文语音尚未录制，仅显示图标和文字。
+- 3-2-1 倒计时起步（抢跑罚 5 秒），每个赛段设金、银、铜牌成绩，并可与自己最佳成绩的幽灵车比赛，实时显示差距。
 - 发动机声取自真实汽车录音，截成 16 段不同转速的循环，按转速和油门混合。拉力赛车另有涡轮哨音、泄压阀、排气回火和齿轮啸叫。还有各路面胎噪、碎石打底盘声、风噪与轮胎尖叫。
 - 降雨、飘雪、落叶，柏油路面上留胎印。
 - 支持键盘、手柄，以及经本机 Python 连接器接入的图马思特 T598 方向盘（含力反馈）。

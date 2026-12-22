@@ -22,7 +22,7 @@ let pw;try{pw=require('playwright-core')}catch{pw=require('../../Ridge3D/node_mo
      kemu.tick(1/30,false)
      const lat=Math.abs(w.locate(kemu.state.x,kemu.state.z,kemu.lap.i).lateral)
      if(lat>lateral){lateral=lat;maxS=kemu.lap.s}
-     if(kemu.state.v<.5&&n>90)stuck++
+     if(kemu.state.v<.5&&kemu.lap.time>2)stuck++
     }
     const l=kemu.lap
     return {biome,L:Math.round(L),time:+l.time.toFixed(2),splits:l.splits.length,hits:l.hits,stuck,lateral:+lateral.toFixed(2),maxS:Math.round(maxS),complete:l.dist>=L}

@@ -17,7 +17,7 @@ const WORDS={
  '完赛 · {time}  ·  {detail}  ·  按 R 重跑':['完赛 · {time}  ·  {detail}','Finished · {time}  ·  {detail}'],
  '本次未通过 · 按 R 重新考试':['本次未通过','Exam failed'],
  '全场完成 · {score} 分 · 按 R 再练':['全场完成 · {score} 分','Full course complete · {score} pts'],
- '踩油门出发 · 空格 手刹 · R 回检查点':['踩油门出发','Press the gas to start'],
+ '按住空格可以先给油 · 绿灯起步':['按住手刹可以先给油 · 绿灯起步','Hold the handbrake to rev · Go on green'],
  '踩住 S 制动，按 2 倒挡或 4 前进挡':['踩住刹车，再点上方 R 挡或 D 挡','Hold the brake, then tap R or D above'],
  // Tutorial
  '左下角显示车速与挡位，右上角可切换视角和打开设置。准备好后，按 Enter 或点击「继续」开始练习。':['左手踩踏板，右手滑动方向盘，挡位在上方。踏板按得越靠上，踩得越深。滑动画面可以转头看。','Pedals on the left, steering on the right, gears on top. Press higher on a pedal to push harder. Swipe the view to look around.'],
