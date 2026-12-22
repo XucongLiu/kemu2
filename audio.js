@@ -1,14 +1,23 @@
 import {clips} from './sounds.js'
 import {touch} from './device.js'
-// Layered engine and road audio. Every clip is an ElevenLabs sound effect made for
-// this game, except the tyre squeal (Freesound 71737, CC0). See assets/audio/CREDITS.md.
+import {loops as LOOPS} from './engine-loops.js'
+// Layered engine and road audio. Sources and licences: assets/audio/CREDITS.md.
 //
-// Engine layers are crossfaded by rpm and throttle. ElevenLabs does not honour rpm
-// numbers in prompts, so each layer is pitched from its measured firing frequency
-// (native rpm = fundamental Hz x 30 for a four-cylinder), not from its prompt.
-const ENGINE={idle:840,low:1890,mid:1870,high:1980,coast:1690,over:1860}
+// The engine is a bank of loops cut from recordings of real cars, each at a known rpm from idle to
+// 7150 (tools/pack-engine.py). Neighbours are crossfaded, so a loop is never pitched far from the speed
+// it was recorded at. All loops run in step: they start on the same firing stroke and share one rpm.
+//   load  exhaust under full load      bite  engine block, for the harder edge of the rally car
+//   lift  throttle closed              idle  rally idle (the road car has its own, softer one)
+const bank=Object.entries(LOOPS).map(([k,v])=>({kind:k.split('_')[0],rpm:v[0],start:v[1],end:v[2],mp3:v[3]}))
 const ROAD=['asphalt','wet','gravel','snow']
-const tri=(x,a,b,c)=>x<=a||x>=c?0:x<b?(x-a)/(b-a):(c-x)/(c-b)
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v))
+// Crossfade weight of loop i in a list sorted by rpm. The loops are in step, so they add up between
+// amplitude and power.
+function weight(list,i,rpm){
+ const at=list[i].rpm,lo=list[i-1]?.rpm,hi=list[i+1]?.rpm
+ const w=rpm<at?(lo?clamp((rpm-lo)/(at-lo)):1):hi?clamp((hi-rpm)/(hi-at)):1
+ return w**.7
+}
 // iPhones mute web audio while the silent switch is on, unless the page says that it plays media.
 // Safari before 16.4 lacks that setting; there a silent looping <audio> element has the same effect.
 let hush=null
@@ -27,7 +36,9 @@ function playback(){
 }
 playback()
 export function acoustics(){
- let ctx,engineBus,tone,master,layers={},road={},wind,skid,stones,startClip,starting=-9,running=false,ready=false
+ let ctx,engineBus,tone,drive,shape,master,noise,whistle,whine,road={},wind,skid,stones,startClip,softIdle,starting=-9,running=false,ready=false
+ let boost=0,gasWas=0,lifted=-9,shiftWas=0,last=0
+ const layers={}
  const decode=async b64=>ctx.decodeAudioData(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer)
  function prepare(buf,loop){
   // Trim MP3 padding, measure loudness, and fold the tail into the head for a seamless loop.
@@ -44,6 +55,15 @@ export function acoustics(){
   src.connect(n).connect(g).connect(dest);src.start(0,Math.random()*entry.buffer.duration*.8)
   return {src,g}
  }
+ // Air and exhaust bangs made from noise: a band of it with a sharp start and a set decay.
+ function puff(at,freq,to,q,gain,time){
+  const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain()
+  src.buffer=noise;f.type='bandpass';f.Q.value=q;f.frequency.setValueAtTime(freq,at);f.frequency.exponentialRampToValueAtTime(to,at+time)
+  g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(gain,at+.004);g.gain.exponentialRampToValueAtTime(gain*.001,at+time)
+  src.connect(f).connect(g).connect(master);src.start(at,Math.random()*1.5,time+.02)
+ }
+ const bang=(at,gain)=>{puff(at,300+Math.random()*180,90,.8,gain*8,.13);puff(at,1500+Math.random()*900,500,.7,gain*2.2,.05)}
+ function hum(type){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;g.gain.value=0;o.connect(g).connect(master);o.start();return {o,g}}
  function shot(entry,gain,rate=1,offset=0,dur){
   const src=ctx.createBufferSource(),g=ctx.createGain()
   src.buffer=entry.buffer;src.playbackRate.value=rate;g.gain.value=entry.norm*gain
@@ -58,16 +78,36 @@ export function acoustics(){
   if(touch){
    // Phone speakers play almost nothing below 300 Hz, where most of the engine is. Cut the deep bass,
    // lift the rest, and let a compressor hold the peaks.
-   const cut=ctx.createBiquadFilter(),lift=ctx.createBiquadFilter(),gain=ctx.createGain(),press=ctx.createDynamicsCompressor()
+   const cut=ctx.createBiquadFilter(),lift=ctx.createBiquadFilter(),gain=ctx.createGain(),press=ctx.createDynamicsCompressor(),level=ctx.createGain(),cap=ctx.createWaveShaper()
    cut.type='highpass';cut.frequency.value=110;lift.type='highshelf';lift.frequency.value=420;lift.gain.value=7;gain.gain.value=3.2
-   press.threshold.value=-20;press.ratio.value=5;press.attack.value=.004;press.release.value=.16
-   master.connect(cut).connect(lift).connect(gain).connect(press).connect(ctx.destination)
-  }else master.connect(ctx.destination)
+   press.threshold.value=-20;press.ratio.value=5;press.attack.value=.004;press.release.value=.16;level.gain.value=.72
+   // Rounds off exhaust bangs and stones, leaving room for the music.
+   cap.curve=Float32Array.from({length:1025},(_,i)=>{const x=i/512-1,a=Math.abs(x);return Math.sign(x)*(a<.45?a:.45+.27*Math.tanh((a-.45)/.27))})
+   master.connect(cut).connect(lift).connect(gain).connect(press).connect(level).connect(cap).connect(ctx.destination)
+  }else{
+   // Only catches peaks that would clip. The gain takes back what the compressor adds by itself.
+   const guard=ctx.createDynamicsCompressor(),level=ctx.createGain();level.gain.value=.65
+   guard.threshold.value=-9;guard.knee.value=6;guard.ratio.value=14;guard.attack.value=.002;guard.release.value=.12
+   master.connect(guard).connect(level).connect(ctx.destination)
+  }
   tone=ctx.createBiquadFilter();tone.type='lowpass';tone.frequency.value=4000
-  engineBus=ctx.createGain();engineBus.connect(tone).connect(master)
+  // The rally car is driven into a soft clipper, which thickens the engine as the throttle opens.
+  engineBus=ctx.createGain();drive=ctx.createGain();shape=ctx.createWaveShaper()
+  shape.curve=Float32Array.from({length:1025},(_,i)=>Math.tanh((i/512-1)*2.2)/2.2);shape.oversample='2x'
+  drive.connect(shape).connect(tone).connect(engineBus).connect(master)
+  noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate)
+  {const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const cut=await Promise.all(bank.map(async b=>({...b,buffer:await decode(b.mp3)})))
   const all=await Promise.all(Object.entries(clips).map(async([k,v])=>[k,await decode(v)]))
   const buf=Object.fromEntries(all)
-  for(const k in ENGINE)layers[k]=loop(prepare(buf[k],true),engineBus)
+  const go=ctx.currentTime+.05
+  for(const b of cut.sort((a,b)=>a.rpm-b.rpm)){
+   const src=ctx.createBufferSource(),g=ctx.createGain()
+   src.buffer=b.buffer;src.loop=true;src.loopStart=b.start;src.loopEnd=b.end;src.playbackRate.value=850/b.rpm;g.gain.value=0
+   src.connect(g).connect(drive);src.start(go,b.start);(layers[b.kind]??=[]).push({src,g,rpm:b.rpm,on:0})
+  }
+  softIdle={...loop(prepare(buf.idle,true),drive),rpm:840}
+  whistle=hum('sine');whine=hum('triangle')
   for(const k of ROAD)road[k]=loop(prepare(buf[k],true),master)
   wind=loop(prepare(buf.wind,true),master)
   stones=prepare(buf.stones,false)
@@ -85,26 +125,43 @@ export function acoustics(){
  // Calls and app switches interrupt iOS audio; pick it up again on return.
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})})
  // s: car state (v m/s, chassis.rpm, chassis.gas). vol 0..1. slip 0..1 tyre scrub.
- // surface: 'asphalt' | 'wet' | 'gravel' | 'snow'.
- function update(s,vol,slip,engine,cabin,surface='asphalt'){
+ // surface: 'asphalt' | 'wet' | 'gravel' | 'snow'. race: the rally car rather than the school car.
+ function update(s,vol,slip,engine,cabin,surface='asphalt',race=false){
   if(!ready)return
-  const t=ctx.currentTime,m=s.chassis,rpm=Math.max(0,m.rpm),gas=Math.min(1,Math.max(0,m.gas)),kmh=Math.abs(s.v)*3.6
+  const t=ctx.currentTime,m=s.chassis,gas=clamp(m.gas),rpm=Math.max(0,m.rpm)*(1+.0025*Math.sin(t*2.1)+.0018*Math.sin(t*5.3+1)),kmh=Math.abs(s.v)*3.6,dt=clamp(t-last,0,.1)
+  last=t
   master.gain.setTargetAtTime(vol,t,.05)
-  if(engine&&!running){running=true;starting=t;shot(startClip,1.15)}
+  if(engine&&!running){running=true;starting=t;shot(startClip,.6)}
   if(!engine)running=false
   // The start clip already contains the catch and first idle, so the loops fade in under it.
-  const warm=running?Math.min(1,Math.max(0,(t-starting-.8)/1.3)):0
-  const on={idle:rpm<850?1:tri(rpm,0,850,1700),low:tri(rpm,850,1900,3300),mid:tri(rpm,1900,3300,5000),high:rpm>=5000?1:tri(rpm,3300,5000,1e5)}
-  const off={idle:on.idle,coast:tri(rpm,850,1900,4200),over:rpm>=4200?1:tri(rpm,1900,4200,1e5)}
-  const load=.25+.75*gas,lift=1-gas
-  for(const k in layers){
-   let w=k==='idle'?on.idle:(on[k]||0)*load+(off[k]||0)*lift
-   w=Math.sqrt(Math.min(1,w))*warm
-   layers[k].g.gain.setTargetAtTime(w*(k==='mid'||k==='high'?1.1:1),t,engine?.05:.12)
-   layers[k].src.playbackRate.setTargetAtTime(Math.min(3.6,Math.max(.35,(rpm||ENGINE[k])/ENGINE[k])),t,.03)
+  const warm=running?clamp((t-starting-.8)/1.3):0
+  const shifting=race&&m.shiftTimer>0,push=shifting?.12:gas
+  const set=(l,w,time=.04)=>{if(w||l.on)l.g.gain.setTargetAtTime(w*warm,t,time);l.on=w}
+  const still=clamp((rpm-900)/900),under=1-still
+  for(const kind in layers)layers[kind].forEach((l,i,list)=>{
+   l.src.playbackRate.setTargetAtTime(rpm/l.rpm,t,.025) // no limits: they would let the loops drift out of step
+   const w=weight(list,i,rpm)
+   if(kind==='load')set(l,w*still*(.3+.7*push)*(race?.85:.8))
+   else if(kind==='lift')set(l,w*still*(1-push)*clamp((5200-rpm)/1500)*.75)
+   else if(kind==='bite')set(l,race?w*push*clamp((rpm-2600)/1400)*.75:0)
+   else set(l,race?under*.95:0)
+  })
+  softIdle.src.playbackRate.setTargetAtTime(clamp(rpm/softIdle.rpm,.4,2),t,.03);softIdle.g.gain.setTargetAtTime(race?0:under*warm,t,.05)
+  const loud=.55+.5*Math.min(1,rpm/6500)
+  drive.gain.setTargetAtTime(race?1.2+2.2*push*loud:1,t,.04)
+  engineBus.gain.setTargetAtTime((race?(touch?.2:.56):touch?.66:.42)*loud*(cabin?.8:1),t,.06)
+  tone.frequency.setTargetAtTime(cabin?(race?1500:900)+push*(race?2200:900):(race?2600:1500)+push*5200+rpm*.35,t,.05)
+  // Rally extras: turbo whistle, blow-off valve, bangs on the overrun and the whine of straight-cut gears.
+  const spool=race&&running?gas*clamp((rpm-2200)/2800):0
+  boost+=(spool-boost)*(1-Math.exp(-dt*(spool>boost?2.6:7)))
+  whistle.o.frequency.setTargetAtTime(3200+boost*4300,t,.05);whistle.g.gain.setTargetAtTime(race?.011*boost*boost*(cabin?1.3:.8):0,t,.05)
+  whine.o.frequency.setTargetAtTime(Math.max(40,Math.abs(s.v)*27),t,.03);whine.g.gain.setTargetAtTime(race?(cabin?.013:.004)*clamp(kmh/70)*(.45+.55*push):0,t,.06)
+  if(race&&running){
+   if(gasWas>.55&&gas<=.55){lifted=t;if(boost>.35)for(let i=0;i<3;i++)puff(t+.02+i*.045,3600-i*500,1500,1.1,.3*boost*(1-i*.25),.09+i*.04)}
+   if(shifting&&!shiftWas&&gasWas>.5&&rpm>4500)bang(t+.03,.3)
+   if(gas<.2&&rpm>3200&&t-lifted<1.4&&Math.random()<dt*9*(1-(t-lifted)/1.5))bang(t+.01,.1+Math.random()*.22)
   }
-  engineBus.gain.setTargetAtTime(.4*(.8+.45*gas)*(.85+.3*Math.min(1,rpm/5000))*(cabin?.8:1),t,.06)
-  tone.frequency.setTargetAtTime(cabin?1050+gas*700:Math.min(12000,2400+rpm*.8+gas*2200),t,.08)
+  gasWas=gas;shiftWas=shifting
   const roll=Math.min(1,(kmh/30)**1.2)*(.6+.4*Math.min(1,kmh/90))
   for(const k of ROAD){
    road[k].g.gain.setTargetAtTime(k===surface?roll*(cabin?.32:.5):0,t,.12)
@@ -116,8 +173,8 @@ export function acoustics(){
   // Loose stones flick into the arches more often the faster the car goes.
   if(surface==='gravel'&&kmh>8&&Math.random()<kmh/2400){
    const d=stones.buffer.duration
-   shot(stones,(.35+Math.random()*.6)*(cabin?1.2:.8),.9+Math.random()*.3,Math.random()*(d-.45),.18+Math.random()*.25)
+   shot(stones,(.12+Math.random()*.24)*(cabin?1.2:.8),.9+Math.random()*.3,Math.random()*(d-.45),.18+Math.random()*.25)
   }
  }
- return {update,layers,get context(){return ctx}}
+ return {update,get context(){return ctx}}
 }

@@ -1,4 +1,5 @@
-// High-speed single-track ("bicycle") rally vehicle dynamics (FWD 1.25 t sedan).
+// High-speed single-track ("bicycle") rally vehicle dynamics: a turbocharged four-wheel-drive
+// rally car, about 300 hp and 1.32 t with its crew.
 // World plane: x/z with y up; heading s.a has forward f=(-sin a, -cos a), left l=(-cos a, sin a).
 // SI units; designed for fixed-step semi-implicit integration at dt = 0.01 s.
 
@@ -9,9 +10,13 @@ const clamp = (v, lo, hi) => max(lo, min(hi, v))
 const clip = (v, lim) => max(-lim, min(lim, v))
 
 // Vehicle & drivetrain constants
-const M = 1250, IZ = 1650, A_AXLE = 1.354, B_AXLE = 1.25, H_CG = .52, RW = .302, G = 9.81
-const GEARS = [3.46, 2.05, 1.37, 1.03, .82], REV_RATIO = 3.2, FINAL = 4.06, EFF = .9
-const IDLE = 820, REV_LIMIT = 6600, MAX_RPM = 6700, PACEJKA_C = 1.35
+const M = 1320, IZ = 1720, A_AXLE = 1.354, B_AXLE = 1.25, H_CG = .52, RW = .302, G = 9.81
+const GEARS = [3.2, 2.3, 1.7, 1.28, .97], REV_RATIO = 3.2, FINAL = 4.06, EFF = .9
+const IDLE = 900, REV_LIMIT = 7400, MAX_RPM = 7500, PACEJKA_C = 1.35
+// Share of the drive that goes to the front axle, and the part of an axle's grip that the
+// differentials let the engine use. The rest is kept for cornering.
+const FRONT_DRIVE = .45, TRACTION = .86
+const UP_SHIFT = .09, DOWN_SHIFT = .12
 const RPM_PER_MS = FINAL * 60 / (2 * PI * RW)
 
 const SURF_B = {asphalt: 11, wet: 10, gravel: 7.5, snow: 7, grass: 6}
@@ -21,11 +26,10 @@ const SURF_GRIP = {asphalt: 1, wet: .78, gravel: .65, snow: .4, grass: .5}
 // Full-throttle engine torque curve (Nm), linear between control points; cut above rev limiter.
 function engineTorque(rpm) {
   if (rpm > REV_LIMIT) return 0
-  if (rpm <= 1000) return 150
-  if (rpm <= 2500) return 150 + (rpm - 1000) * (35 / 1500)
-  if (rpm <= 4000) return 185 + (rpm - 2500) * (20 / 1500)
-  if (rpm <= 5500) return 205 - (rpm - 4000) * (15 / 1500)
-  return 190 - (rpm - 5500) * (40 / 1100)
+  if (rpm <= 1000) return 170
+  if (rpm <= 3400) return 170 + (rpm - 1000) * (260 / 2400)
+  if (rpm <= 4800) return 430
+  return 430 - (rpm - 4800) * (150 / 2600)
 }
 
 export function rallyChassis() {
@@ -101,21 +105,23 @@ export function rallyDynamics(s, dt, p) {
     dir = 1
     if (m.autoGear < 1) {
       m.autoGear = 1
-      while (m.autoGear < 5 && abs(u) * GEARS[m.autoGear - 1] * RPM_PER_MS > 5800) m.autoGear++
+      while (m.autoGear < 5 && abs(u) * GEARS[m.autoGear - 1] * RPM_PER_MS > 6400) m.autoGear++
     }
     if (engine && m.shiftCooldown <= 1e-6) {
-      const upRpm = m.gas > .85 ? 6200 : 2400 + 2800 * m.gas
-      const dnRpm = 1300 + 1700 * m.gas
+      const upRpm = m.gas > .85 ? 7050 : 3000 + 3600 * m.gas
+      const dnRpm = 1700 + 1900 * m.gas
       const lowerShaft = m.autoGear > 1 ? abs(u) * GEARS[m.autoGear - 2] * RPM_PER_MS : 99999
       if (m.autoGear < 5 && m.rpm > upRpm) {
-        m.autoGear++; m.shiftTimer = .22; m.shiftCooldown = .6
-      } else if (m.autoGear > 1 && (m.rpm < dnRpm || (m.gas > .9 && lowerShaft < 5600))) {
-        m.autoGear--; m.shiftTimer = .22; m.shiftCooldown = .6
+        m.autoGear++; m.shiftTimer = UP_SHIFT; m.shiftCooldown = .35
+      } else if (m.autoGear > 1 && (m.rpm < dnRpm || (m.gas > .9 && lowerShaft < 6000))) {
+        m.autoGear--; m.shiftTimer = DOWN_SHIFT; m.shiftCooldown = .3
       }
     }
     ratio = GEARS[m.autoGear - 1]
   } else {
     const g = clamp(Math.round(Number(gear)) || 0, 0, 5)
+    if (g > m.autoGear && m.autoGear > 0) m.shiftTimer = UP_SHIFT
+    else if (g && g < m.autoGear) m.shiftTimer = DOWN_SHIFT
     m.autoGear = g
     if (g >= 1) { dir = 1; ratio = GEARS[g - 1] }
   }
@@ -124,9 +130,9 @@ export function rallyDynamics(s, dt, p) {
   if (engine) {
     const shaft = dir !== 0 && ratio > 0 ? abs(u) * ratio * RPM_PER_MS : 0
     const targetRpm = min(MAX_RPM, dir !== 0 && ratio > 0
-      ? max(shaft, IDLE + m.gas * 1600 * clamp(1 - shaft / 2400, 0, 1))
+      ? max(shaft, IDLE + m.gas * 3700 * clamp(1 - shaft / 5200, 0, 1))
       : IDLE + m.gas * 5200)
-    m.rpm = clamp(m.rpm + (targetRpm - m.rpm) * (1 - exp(-dt * (targetRpm > m.rpm ? 9 : 6))), 0, MAX_RPM)
+    m.rpm = clamp(m.rpm + (targetRpm - m.rpm) * (1 - exp(-dt * (targetRpm > m.rpm ? 14 : 10))), 0, MAX_RPM)
   } else {
     m.rpm *= exp(-dt * 6)
   }
@@ -146,12 +152,12 @@ export function rallyDynamics(s, dt, p) {
     const dF = clamp(M * m.accel * H_CG / L, -(fzr0 - minFz), fzf0 - minFz)
     const Fzf = fzf0 - dF, Fzr = fzr0 + dF
 
-    // Front-wheel drive force, automatic idle creep (~6 km/h), and off-throttle engine braking
+    // Drive force, automatic idle creep (~6 km/h), and off-throttle engine braking
     let fDrive = 0, fEb = 0
     if (engine && dir !== 0 && ratio > 0 && m.shiftTimer <= 1e-6) {
       const creepV = 1.9
       const creepT = (!manual && (m.autoGear === 1 || m.autoGear === -1) && dir * u < creepV)
-        ? 22 * (1 - clamp(dir * u / creepV, 0, 1)) * (1 - m.gas) : 0
+        ? 24 * (1 - clamp(dir * u / creepV, 0, 1)) * (1 - m.gas) : 0
       const driveT = (u <= -8 && dir < 0) ? 0 : engineTorque(m.rpm) * m.gas + creepT
       const gearGain = ratio * FINAL * EFF / RW
       fDrive = dir * driveT * gearGain
@@ -169,8 +175,10 @@ export function rallyDynamics(s, dt, p) {
 
     // Friction circle: clamp longitudinal axle forces first, then derive lateral capacity D
     const frontCap = mu * Fzf, rearCap = mu * Fzr
-    const Fxf = clip(fDrive + fEb - bSign * fbfMax, .95 * frontCap)
-    const Fxr = clip(-bSign * fbrMax, .95 * rearCap)
+    const driveF = clip(fDrive * FRONT_DRIVE, TRACTION * frontCap)
+    const driveR = hb ? 0 : clip(fDrive * (1 - FRONT_DRIVE), TRACTION * rearCap)
+    const Fxf = clip(driveF + fEb * .5 - bSign * fbfMax, .95 * frontCap)
+    const Fxr = clip(driveR + (hb ? 0 : fEb * .5) - bSign * fbrMax, .95 * rearCap)
     const Df = sqrt(max(0, frontCap * frontCap - Fxf * Fxf))
     const Dr = hb ? .45 * rearCap : sqrt(max(0, rearCap * rearCap - Fxr * Fxr))
 
@@ -183,9 +191,8 @@ export function rallyDynamics(s, dt, p) {
 
     // Longitudinal integration: clip passive resistance so brakes & rolling never reverse motion
     const cd = cos(delta), sd = sin(delta)
-    const fDriveClamped = clip(fDrive, .95 * frontCap)
-    const fAct = fDriveClamped * cd - dynW * Fyf * sd + fGrav - .42 * u * abs(u)
-    const fRes = abs(Fxf - fDriveClamped) * cd + abs(Fxr) + rollCoeff * M * G
+    const fAct = driveF * cd + driveR - dynW * Fyf * sd + fGrav - .42 * u * abs(u)
+    const fRes = abs(Fxf - driveF) * cd + abs(Fxr - driveR) + rollCoeff * M * G
     const uMid = u + (fAct / M + dynW * vy * r) * dt
     u = uMid - clip(uMid, (fRes / M) * dt)
     if ((gear === 'R' || dynW < .01) && u < -8) u = -8
@@ -200,7 +207,7 @@ export function rallyDynamics(s, dt, p) {
 
     // Tyre slip indicator (0 = gripping, 1 = full slide / wheelspin / locked rear)
     const latSlip = dynW * clamp((B * max(abs(af), abs(ar)) - 1.1) / 1.9, 0, 1)
-    const spinSlip = clamp((abs(fDrive) - frontCap) / max(.5 * frontCap, 1), 0, 1)
+    const spinSlip = clamp((abs(fDrive) - .9 * (frontCap + rearCap)) / max(.5 * (frontCap + rearCap), 1), 0, 1)
     rawSlip = max(latSlip, spinSlip, hb ? clamp(speed / 3, 0, 1) : 0)
   }
 

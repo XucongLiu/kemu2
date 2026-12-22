@@ -3,9 +3,11 @@
 | File | What it is | Source |
 |---|---|---|
 | start.mp3 | Engine start (crank, catch, settle) | ElevenLabs Sound Effects v3, generated for this game |
-| idle.mp3 | Idle loop, ~840 rpm native | ElevenLabs Sound Effects v3 |
-| low.mp3 / mid.mp3 / high.mp3 | On-throttle loops (light, medium, full load) | ElevenLabs Sound Effects v3 |
-| coast.mp3 / over.mp3 | Off-throttle loops (engine braking, low and high rpm) | ElevenLabs Sound Effects v3 |
+| idle.mp3 | Idle loop of the school car, ~840 rpm native | ElevenLabs Sound Effects v3 |
+| engine-loops.js, `load_*` | Exhaust under full load, 2100–7150 rpm, cut from "DynoJet Scion FR-S" by dezoris | [Freesound 183654](https://freesound.org/people/dezoris/sounds/183654/), CC0 |
+| engine-loops.js, `bite_*`, `lift_3850` | Engine block, cut from "Car Engine Contact Recording-Mini Cooper S 2019_Gunning_it" by TheLittleCrow | [Freesound 669622](https://freesound.org/people/TheLittleCrow/sounds/669622/), CC0 |
+| engine-loops.js, `idle_733`, `lift_1950`, `lift_2750` | Rally idle and closed throttle, cut from "WRX - Exhaust sounds" by ulose2piranha | [Freesound 273334](https://freesound.org/people/ulose2piranha/sounds/273334/), CC0 |
+| low.mp3 / mid.mp3 / high.mp3 / coast.mp3 / over.mp3 | Earlier engine loops, now used only by the trailer | ElevenLabs Sound Effects v3 |
 | asphalt.mp3 / wet.mp3 / gravel.mp3 / snow.mp3 | Tyre and road loops per surface | ElevenLabs Sound Effects v3 |
 | stones.mp3 | Gravel pinging off the underbody (played as random grains) | ElevenLabs Sound Effects v3 |
 | wind.mp3 | Wind rush at speed | ElevenLabs Sound Effects v3 |
@@ -16,7 +18,7 @@
 The ElevenLabs takes were generated with the project owner's ElevenLabs account (flow "Kemu2 Sedan").
 Use of ElevenLabs output is governed by the account's ElevenLabs plan terms.
 
-Native pitch of each engine loop was measured from its harmonic spacing; `audio.js` pitches every
-layer by `rpm / nativeRpm` and crossfades them by rpm and throttle. After changing a file here, run
+`tools/pack-engine.py` follows the rpm through each recording and cuts loops of constant rpm; `audio.js`
+crossfades the two nearest to the engine's rpm. Turbo, blow-off, exhaust bangs and gear whine are synthesized. After changing a file here, run
 `npm run sounds` to re-pack `sounds.js`, then `npm run build`. The music is packed separately by
 `tools/pack-music.py` into `music-*.js`, which the game loads only when a track is first needed.

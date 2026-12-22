@@ -223,7 +223,7 @@ async function main() {
 
   // Print summary table
   const rows = [
-    ['1. 0->100 km/h (asphalt)',     `${t100.toFixed(2)} s`,                   '8.5 - 14.0 s'],
+    ['1. 0->100 km/h (asphalt)',     `${t100.toFixed(2)} s`,                   '3.8 - 6.0 s'],
     ['2. Top speed (70 s asphalt)',  `${topKmh.toFixed(1)} km/h`,              '165 - 215 km/h'],
     ['3a. Brake 100->0 (asphalt)',   `${brakeAsphalt.stopDist.toFixed(1)} m`,  '34 - 50 m'],
     ['3b. Brake 100->0 (snow/asph)', `${brakeSnow.stopDist.toFixed(1)} m (${snowBrakeRatio.toFixed(2)}x)`, '>= 1.90x'],
@@ -245,7 +245,7 @@ async function main() {
   console.log('-------------------------------------------------------------------')
 
   // Assertions
-  assert(t100 >= 8.5 && t100 <= 14, `1. 0->100 time out of range: ${t100}`)
+  assert(t100 >= 3.8 && t100 <= 6, `1. 0->100 time out of range: ${t100}`)
   assert(topKmh >= 165 && topKmh <= 215, `2. Top speed out of range: ${topKmh}`)
   assert(brakeAsphalt.stopDist >= 34 && brakeAsphalt.stopDist <= 50, `3. Asphalt brake dist out of range: ${brakeAsphalt.stopDist}`)
   assert(snowBrakeRatio >= 1.9, `3. Snow/asphalt brake ratio too low: ${snowBrakeRatio}`)

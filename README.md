@@ -24,8 +24,8 @@ A browser driving simulator built with three.js. It runs entirely offline from `
 - A ten-step beginner tutorial: camera, gears, moving off, steering, stopping, indicators, reversing and parking.
 - Adjustable suspension: spring stiffness (1.0–3.5 Hz) and damping (0.20–1.00), with Comfort, Standard, Sport and Track presets.
 - Cabin view with three real-time mirrors, a chase camera and a top-down view. Day/night with headlights.
-- Single-track vehicle model on the rally stage with weight transfer, tyre slip and a friction circle. Grip changes per surface (asphalt 1.0, wet 0.74, gravel 0.62, snow 0.36). Includes a handbrake and a 5-speed auto or sequential box.
-- Layered engine sound mixed by rpm and throttle from ElevenLabs takes made for this game, plus surface-specific tyre noise, gravel chips, wind and tyre squeal.
+- A 300 hp four-wheel-drive rally car (0–100 km/h in about 4 s) on a single-track vehicle model with weight transfer, tyre slip and a friction circle. Grip changes per surface (asphalt 1.0, wet 0.74, gravel 0.62, snow 0.36). Includes a handbrake and a 5-speed auto or sequential box.
+- Engine sound from loops cut out of real recordings at 16 engine speeds and blended by rpm and throttle. The rally car adds turbo whistle, blow-off, exhaust bangs and gear whine. Plus surface-specific tyre noise, gravel chips, wind and tyre squeal.
 - Music in the menu and on rally stages, with a faster version for the last sector and its own volume slider. CC0 tracks by Joth and MintoDog ([credits](assets/audio/CREDITS.md)). The yard and the road test stay quiet, like the real exam.
 - Rain, snowfall and falling leaves. Tyre marks on tarmac.
 - Phone mode, chosen automatically on phones and tablets: gears along the top, analog pedals bottom left (clutch, brake and gas in C1; brake and gas in C2), an analog steering slider bottom right. Swipe the view to look around.
@@ -85,7 +85,7 @@ Trailer: `trailer/tools/record.cjs` records the shots, `build_footage.py` mixes 
 Steering-wheel connector (Windows only): `python -m pip install -r requirements.txt`, then run `Start-Wheel.cmd`.
 
 ## Credits
-- Engine, road, wind and gravel sounds, and the trailer's music, were generated with ElevenLabs for this game. The tyre squeal is "Chrysler LHS tire squeal 02" by audible-edge (Freesound 71737, CC0). See [assets/audio/CREDITS.md](assets/audio/CREDITS.md).
+- The engine loops are cut from CC0 Freesound recordings by dezoris, TheLittleCrow and ulose2piranha. Engine start, the school car's idle, road, wind and gravel sounds, and the trailer's sound and music, were generated with ElevenLabs for this game. The tyre squeal is "Chrysler LHS tire squeal 02" by audible-edge (Freesound 71737, CC0). See [assets/audio/CREDITS.md](assets/audio/CREDITS.md).
 - three.js (MIT), see THREE-LICENSE.txt.
 - The car, yard, rally stage and scenery are original, procedurally built models.
 
@@ -112,8 +112,8 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 - 新手教程十步：视角、挂挡、起步、转向、停车、转向灯、倒车、驻车。
 - 悬挂可调：弹簧刚度（1.0–3.5 Hz）与阻尼（0.20–1.00），预设舒适、标准、运动、赛道。
 - 驾驶室视角配三面实时后视镜，另有跟车与俯视视角，支持昼夜切换与车灯。
-- 拉力赛段采用单轨车辆模型，模拟载荷转移、轮胎侧偏与摩擦圆。各路面抓地不同（柏油 1.0、湿地 0.74、砂石 0.62、积雪 0.36），带手刹，以及 5 挡自动或序列式变速箱。
-- 发动机声由为本游戏生成的 ElevenLabs 素材按转速和油门分层混音。另有各路面胎噪、碎石打底盘声、风噪与轮胎尖叫。
+- 拉力赛车约 300 马力、四轮驱动，0–100 km/h 约 4 秒。采用单轨车辆模型，模拟载荷转移、轮胎侧偏与摩擦圆。各路面抓地不同（柏油 1.0、湿地 0.74、砂石 0.62、积雪 0.36），带手刹，以及 5 挡自动或序列式变速箱。
+- 发动机声取自真实汽车录音，截成 16 段不同转速的循环，按转速和油门混合。拉力赛车另有涡轮哨音、泄压阀、排气回火和齿轮啸叫。还有各路面胎噪、碎石打底盘声、风噪与轮胎尖叫。
 - 降雨、飘雪、落叶，柏油路面上留胎印。
 - 支持键盘、手柄，以及经本机 Python 连接器接入的图马思特 T598 方向盘（含力反馈）。
 
@@ -135,7 +135,7 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 用 Chrome 或 Edge 打开 `index.html`。修改源码后运行 `npm install`、`npm run build`。修改音频后运行 `npm run sounds`。
 
 ## 致谢
-- 发动机、路面、风声与碎石音效，以及预告片配乐，由 ElevenLabs 为本游戏生成。轮胎尖叫取自 audible-edge 的 Freesound 71737（CC0）。
+- 发动机循环取自 dezoris、TheLittleCrow 与 ulose2piranha 的 Freesound CC0 录音。启动声、教练车怠速、路面、风声与碎石音效，以及预告片的音效与配乐，由 ElevenLabs 为本游戏生成。轮胎尖叫取自 audible-edge 的 Freesound 71737（CC0）。
 - three.js（MIT 许可）。
 - 车辆、训练场、拉力赛段与场景均为原创程序化模型。
 

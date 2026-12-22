@@ -757,7 +757,7 @@ function autopilot(){
  const [tx,tz]=w.pose((loc.s+5+v*.62)%L)
  let err=atan2(-(tx-s.x),-(tz-s.z))-s.a;err=atan2(sin(err),cos(err))
  steer=clamp(err*2.3-(s.r||0)*.1)
- let vmax=44
+ let vmax=52
  for(let d=0;d<18+v*v/(9*grip);d+=4){
   const at=(loc.s+d)%L,k=abs(K[Math.floor(at/2)%count]),g=grip
   // brake for the bend with the grip of the surface the car is on now
@@ -920,7 +920,7 @@ function hud(){
  if(full)updateNav(state,item)
  if(rally)rallyNav?.(state)
  if(!paused&&!menuScene){
-  document.documentElement.style.setProperty('--rpm',clamp(state.chassis.rpm/6300,0,1).toFixed(2))
+  document.documentElement.style.setProperty('--rpm',clamp(state.chassis.rpm/(rally?7400:6300),0,1).toFixed(2))
  }
  if(!paused&&now()>noticeUntil)$('toast').textContent=''
  $('help').hidden=started||gear!=='P';$('help').textContent=tr(src.selectedIndex>1?'○ 倒挡　× 前进　□ 手刹　△ 视角':src.selectedIndex===1?'LB / RB 换挡　A 手刹　Y 视角':'W / S 油门制动　A / D 转向　Q / E 灯')
@@ -1144,7 +1144,7 @@ function advance(dt,t,draw=true){
  if(!draw)return
  const skid=tireSlip()
  if(!paused&&!dialog.open)ground.update(delta,state,rally&&groundKind!=='asphalt'&&groundKind!=='wet'?0:skid,mode===3&&cine?cine:null)
- audio.update(state,active&&(touch?!document.hidden:document.hasFocus())?+$('volume').value/100:0,skid,engine,!mode,rally?soundOf[groundKind]:season===1?'wet':'asphalt')
+ audio.update(state,active&&(touch?!document.hidden:document.hasFocus())?+$('volume').value/100:0,skid,engine,!mode,rally?soundOf[groundKind]:season===1?'wet':'asphalt',rally)
  // Music plays in the menu and on rally stages only: the yard and the road test stay quiet, like the real exam.
  tunes.update(audio.context,recording?null:menuScene?'menu':rally?lap.gate>2?'final':'rally':null,
   (touch?!document.hidden:document.hasFocus())?musicVolume/100*(paused&&!menuScene?.4:1):0)
