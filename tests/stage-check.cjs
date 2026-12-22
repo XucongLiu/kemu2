@@ -61,7 +61,7 @@ const home=url.pathToFileURL(path.resolve(__dirname,'../index.html')).href,shots
   const one=await lap();await shot(p,'finish');console.log('lap',one)
   assert.equal(one.medal,'gold');assert(!one.had)
   assert.equal(await p.evaluate(()=>document.querySelector('.s-end').dataset.medal),'gold')
-  const size=await p.evaluate(()=>localStorage.getItem('k2rallyBest:sakura:ghost').length);console.log('ghost',(size/1024).toFixed(0),'KB');assert(size<60000)
+  const size=await p.evaluate(()=>localStorage.getItem('k2rallyBest2:sakura:ghost').length);console.log('ghost',(size/1024).toFixed(0),'KB');assert(size<60000)
   const heard=await p.evaluate(()=>kemu.codriver.heard);console.log('heard',heard.join(' | '));assert(heard.includes('go')&&heard.filter(h=>/^[LR][1-6h]/.test(h)).length>10,'calls are spoken')
   // The same driver again, a little slower off the line: the ghost must be just ahead.
   await p.evaluate(()=>{kemu.reset();kemu.drive=()=>kemu.lap.running&&kemu.lap.time>1?kemu.pilot():{gas:0,brake:1,steer:0};for(let i=0;i<900;i++)kemu.tick(1/30,i>880)})
@@ -69,7 +69,7 @@ const home=url.pathToFileURL(path.resolve(__dirname,'../index.html')).href,shots
   assert(s[0]&&s[1]>.5&&s[1]<1.6)
   // Back to the start line resets the calls; a slower lap keeps the old record.
   await p.evaluate(()=>{kemu.checkpoint();kemu.tick(.02)})
-  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('k2rallyBest:sakura:ghost')).time),one.t)
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('k2rallyBest2:sakura:ghost')).time),one.t)
   await p.evaluate(()=>{kemu.mode=0;kemu.place(1090,38);kemu.drive=()=>({});kemu.tick(.02);kemu.tick(.02)});await shot(p,'cabin')
   await p.close()
  }

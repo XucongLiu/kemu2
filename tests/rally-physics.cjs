@@ -6,13 +6,13 @@ const {pathToFileURL} = require('node:url')
 
 const WB = 2.604
 const MAX_STEER = Math.atan(WB / (Math.sqrt(5.65 ** 2 - WB ** 2) - 0.73))
-const flat = () => 0
+const flat = () => 0, G = 9.81
 
 const SURFACES = {
   asphalt: {kind: 'asphalt', grip: 1.0},
-  wet:     {kind: 'wet',     grip: 0.78},
-  gravel:  {kind: 'gravel',  grip: 0.65},
-  snow:    {kind: 'snow',    grip: 0.40},
+  wet:     {kind: 'wet',     grip: 0.80},
+  gravel:  {kind: 'gravel',  grip: 0.74},
+  snow:    {kind: 'snow',    grip: 0.48},
   grass:   {kind: 'grass',   grip: 0.50}
 }
 
@@ -221,15 +221,51 @@ async function main() {
   const t100Fine = accel0to100(0.005)
   const dtRelDiff = Math.abs(t100Fine - t100) / t100
 
+  // 10. Handling on keys, sticks and tilt. phases: [seconds, inputs]; the car starts at kmh.
+  // Returns body angle (deg, tail out positive), yaw rate and speed at every step.
+  function handle(surfaceKind, kmh, phases) {
+    const v0 = kmh / 3.6, out = []
+    const s = {x: 0, z: 0, a: 0, v: v0, vy: 0, r: 0, k: 0, wheel: 0, c: 1, chassis: Object.assign(rallyChassis(), {rpm: 5000, autoGear: 3})}
+    for (const [seconds, inputs] of phases) for (let i = 0; i < seconds * 100; i++) {
+      const v = Math.hypot(s.v, s.vy)
+      rallyDynamics(s, .01, {wb: WB, maxSteer: MAX_STEER, gear: 'D', gas: Math.max(0, Math.min(1, (v0 - v) * .5 + .18)), brake: 0, steer: 0,
+        handbrake: 0, engine: true, height: flat, surface: () => SURFACES[surfaceKind], ...inputs})
+      out.push({angle: Math.atan2(-s.vy, Math.max(Math.abs(s.v), 1)) * 57.3, yaw: s.r * 57.3, v: Math.hypot(s.v, s.vy)})
+    }
+    return out
+  }
+  const feel = []
+  for (const surface of ['asphalt', 'gravel', 'snow']) for (const kmh of [60, 90, 130]) {
+    // Steering held still: the car turns steadily, uses its grip and never swings back.
+    const turn = handle(surface, kmh, [[4, {steer: 1}]]), end = turn.at(-1).yaw
+    let swing = 0
+    for (let i = 101; i < 400; i++) swing += Math.abs(turn[i].yaw - turn[i - 1].yaw)
+    const used = end / 57.3 * turn.at(-1).v / G / SURFACES[surface].grip
+    const lowest = Math.min(...turn.slice(50).map(p => p.yaw)) / end, angle = Math.max(...turn.map(p => p.angle))
+    // Let go after a second: straight again soon, without a slide to the other side.
+    const free = handle(surface, kmh, [[1, {steer: 1}], [3, {}]]).slice(100)
+    const settle = (free.findLastIndex(p => Math.abs(p.angle) > 2 || Math.abs(p.yaw) > 3) + 1) / 100, back = Math.max(...free.map(p => -p.angle))
+    feel.push({surface, kmh, yaw: end, used, lowest, swing, angle, settle, back})
+  }
+  // Slides the driver starts: how far the tail comes out, and that they never end in a spin.
+  const peak = (...a) => Math.max(...handle(...a).map(p => p.angle))
+  const bend = extra => peak('gravel', 80, [[1.5, {steer: .7}], [1.5, {steer: .7, ...extra}]])
+  const slides = {
+    'handbrake asphalt': peak('asphalt', 60, [[.6, {steer: 1, handbrake: 1}], [2, {steer: 1, gas: 1}]]),
+    'handbrake gravel': peak('gravel', 60, [[.6, {steer: 1, handbrake: 1}], [2, {steer: 1, gas: 1}]]),
+    'handbrake snow': peak('snow', 60, [[.6, {steer: 1, handbrake: 1}], [2, {steer: 1, gas: 1}]]),
+    'half gas': bend({gas: .5}), 'full gas': bend({gas: 1}), 'light brake': bend({brake: .3})
+  }
+
   // Print summary table
   const rows = [
     ['1. 0->100 km/h (asphalt)',     `${t100.toFixed(2)} s`,                   '3.8 - 6.0 s'],
     ['2. Top speed (70 s asphalt)',  `${topKmh.toFixed(1)} km/h`,              '165 - 215 km/h'],
     ['3a. Brake 100->0 (asphalt)',   `${brakeAsphalt.stopDist.toFixed(1)} m`,  '34 - 50 m'],
-    ['3b. Brake 100->0 (snow/asph)', `${brakeSnow.stopDist.toFixed(1)} m (${snowBrakeRatio.toFixed(2)}x)`, '>= 1.90x'],
+    ['3b. Brake 100->0 (snow/asph)', `${brakeSnow.stopDist.toFixed(1)} m (${snowBrakeRatio.toFixed(2)}x)`, '>= 1.75x'],
     ['3c. Brake yaw drift (max)',    `${Math.max(brakeAsphalt.maxDa, brakeSnow.maxDa).toFixed(4)} rad`, '< 0.05 rad'],
     ['4a. Circle peak |u*r| asph',   `${peakLatAsphalt.toFixed(2)} m/s^2`,     '7.5 - 10.5 m/s^2'],
-    ['4b. Circle peak |u*r| snow',   `${peakLatSnow.toFixed(2)} m/s^2`,        '2.8 - 4.5 m/s^2'],
+    ['4b. Circle peak |u*r| snow',   `${peakLatSnow.toFixed(2)} m/s^2`,        '2.8 - 5.2 m/s^2'],
     ['5. Handbrake gravel (da / v)', `${hbMaxDa.toFixed(2)} rad / ${hbEndKmh.toFixed(1)} km/h`, '> 1.6 rad / < 30 km/h'],
     ['6a. Idle creep (D, 10 s)',     `${creepKmh.toFixed(2)} km/h`,            '(0, 9] km/h'],
     ['6b. Reverse path radius',      `${revRadius.toFixed(2)} m`,              '4.5 - 6.5 m'],
@@ -244,14 +280,27 @@ async function main() {
   }
   console.log('-------------------------------------------------------------------')
 
+  console.log('10. Handling: steering held 4 s, then let go')
+  for (const f of feel) console.log(`${f.surface.padEnd(8)} ${String(f.kmh).padEnd(4)} yaw ${f.yaw.toFixed(0)}/s, grip used ${f.used.toFixed(2)}, lowest ${f.lowest.toFixed(2)}, swing ${f.swing.toFixed(0)}, angle ${f.angle.toFixed(0)}, settles ${f.settle.toFixed(2)} s, other side ${f.back.toFixed(1)}`)
+  console.log('    Tail out by (deg):', Object.entries(slides).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', '))
+
   // Assertions
+  for (const f of feel) {
+    const at = `10. ${f.surface} ${f.kmh}: `
+    assert(f.used > .7 && f.used < 1.1, at + 'grip used ' + f.used)
+    assert(f.lowest > .6 && f.swing < 30, at + 'swings by itself ' + f.lowest + ' ' + f.swing)
+    assert(f.angle < 16, at + 'slides without being asked ' + f.angle)
+    assert(f.settle < 1 && f.back < 2, at + 'recovery ' + f.settle + ' ' + f.back)
+  }
+  for (const [k, v] of Object.entries(slides)) if (k.startsWith('handbrake')) assert(v > 11 && v < 65, `10. ${k}: ${v}`)
+  assert(slides['full gas'] > slides['half gas'] + 4 && slides['light brake'] > slides['half gas'] + 3, '10. gas and brake must move the tail')
   assert(t100 >= 3.8 && t100 <= 6, `1. 0->100 time out of range: ${t100}`)
   assert(topKmh >= 165 && topKmh <= 215, `2. Top speed out of range: ${topKmh}`)
   assert(brakeAsphalt.stopDist >= 34 && brakeAsphalt.stopDist <= 50, `3. Asphalt brake dist out of range: ${brakeAsphalt.stopDist}`)
-  assert(snowBrakeRatio >= 1.9, `3. Snow/asphalt brake ratio too low: ${snowBrakeRatio}`)
+  assert(snowBrakeRatio >= 1.75, `3. Snow/asphalt brake ratio too low: ${snowBrakeRatio}`)
   assert(brakeAsphalt.maxDa < 0.05 && brakeSnow.maxDa < 0.05, `3. Braking yaw drift too large: ${brakeAsphalt.maxDa}, ${brakeSnow.maxDa}`)
   assert(peakLatAsphalt >= 7.5 && peakLatAsphalt <= 10.5, `4. Asphalt circle peak |u*r| out of range: ${peakLatAsphalt}`)
-  assert(peakLatSnow >= 2.8 && peakLatSnow <= 4.5, `4. Snow circle peak |u*r| out of range: ${peakLatSnow}`)
+  assert(peakLatSnow >= 2.8 && peakLatSnow <= 5.2, `4. Snow circle peak |u*r| out of range: ${peakLatSnow}`)
   assert(hbMaxDa > 1.6, `5. Handbrake heading change too small: ${hbMaxDa}`)
   assert(hbEndKmh < 30, `5. Handbrake end speed too high: ${hbEndKmh}`)
   assert(creepKmh > 0 && creepKmh <= 9, `6. Idle creep speed out of range: ${creepKmh}`)

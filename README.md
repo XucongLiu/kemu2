@@ -24,18 +24,19 @@ A browser driving simulator built with three.js. It runs entirely offline from `
 - A ten-step beginner tutorial: camera, gears, moving off, steering, stopping, indicators, reversing and parking.
 - Adjustable suspension: spring stiffness (1.0–3.5 Hz) and damping (0.20–1.00), with Comfort, Standard, Sport and Track presets.
 - Cabin view with three real-time mirrors, a chase camera and a top-down view. Day/night with headlights.
-- A 300 hp four-wheel-drive rally car (0–100 km/h in about 4 s) on a single-track vehicle model with weight transfer, tyre slip and a friction circle. Grip changes per surface (asphalt 1.0, wet 0.74, gravel 0.62, snow 0.36). Includes a handbrake and a 5-speed auto or sequential box.
+- A 300 hp four-wheel-drive rally car (0–100 km/h in about 4 s) on a single-track vehicle model with weight transfer, tyre slip and a friction circle. Each surface has its own grip (asphalt 1.04, wet 0.8, gravel 0.74, snow 0.48) and its own way of sliding: tar lets go early, gravel holds on through a deep slide. Keys, sticks and tilt steer by grip, so full lock is always the most the front tyres can do. Start a slide with the handbrake, the brake or, on loose roads, full gas. Includes a handbrake and a 5-speed auto or sequential box.
 - A co-driver calls every bend in Chinese or English, timed from your speed and the grip, with an icon card on screen. The notes are read off the road itself. In Chinese the calls are spoken in 东北话 (north-eastern dialect), with remarks when you crash, go off or lose time to your ghost. In English the calls are on screen only for now.
 - 3-2-1 start with a jump-start penalty, bronze, silver and gold times on every stage, and a ghost of your best run with a live gap.
 - Engine sound from loops cut out of real recordings at 16 engine speeds and blended by rpm and throttle. The rally car adds turbo whistle, blow-off, exhaust bangs and gear whine. Plus surface-specific tyre noise, gravel chips, wind and tyre squeal.
 - Music in the menu and on rally stages, with a faster version for the last sector and its own volume slider. CC0 tracks by Joth and MintoDog ([credits](assets/audio/CREDITS.md)). The yard and the road test stay quiet, like the real exam.
 - Rain, snowfall and falling leaves. Tyre marks on tarmac.
-- Phone mode, chosen automatically on phones and tablets: gears along the top, analog pedals bottom left (clutch, brake and gas in C1; brake and gas in C2), an analog steering slider bottom right. Swipe the view to look around.
+- Phone mode, chosen automatically on phones and tablets: gears along the top, analog pedals bottom left (clutch, brake and gas in C1; brake and gas in C2), an analog steering slider bottom right. On rally stages the phone itself is the steering wheel: tilt it, with the brake in the left corner and the gas in the right. Swipe the view to look around.
 - Keyboard, gamepad, or a Thrustmaster T598 wheel through a small local Python connector, with force feedback.
 
 ## On a phone
 Open the same link. The page reads the browser's User-Agent and switches to phone mode; `?mobile` and `?desktop` force one or the other. The game always runs in landscape and turns itself if the phone's rotation is locked.
 - Press higher on a pedal to push harder. A thumb on the line between clutch and brake presses both.
+- Rally: tilt the phone to steer. iPhones ask for the motion sensor first; without a sensor the slider is used. **Settings → Controls** turns tilting off, on for every mode, or changes the angle for full steering.
 - The steering slider covers the full 540° each way and centers when released.
 - In 科目三, aim the center dot at a part and tap **Use**, or tap the part itself. Tap a mirror to glance at it.
 - Slower phones lose a little sharpness to keep the frame rate up.
@@ -110,11 +111,11 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 ## 特色
 - 菜单与拉力赛有背景音乐，最后一个分段换成更快的版本，音乐与车辆音量可分别调节。曲目为 Joth 与 MintoDog 的 CC0 作品。科目二、科目三不放音乐，与真实考试一致。
 - 主菜单：科目二、科目三、拉力赛、新手教程、设置；驾驶中 Esc 打开暂停菜单；主菜单可切换中文 / English。
-- 手机模式：手机或平板打开同一网址自动进入。挡位在上方，左下是可控深浅的踏板（C1 离合、刹车、油门；C2 刹车、油门），右下滑动方向盘，滑动画面转头。`?mobile` / `?desktop` 可强制切换。
+- 手机模式：手机或平板打开同一网址自动进入。挡位在上方，左下是可控深浅的踏板（C1 离合、刹车、油门；C2 刹车、油门），右下滑动方向盘，滑动画面转头。拉力赛默认倾斜手机转向，左下角刹车，右下角油门。`?mobile` / `?desktop` 可强制切换。
 - 新手教程十步：视角、挂挡、起步、转向、停车、转向灯、倒车、驻车。
 - 悬挂可调：弹簧刚度（1.0–3.5 Hz）与阻尼（0.20–1.00），预设舒适、标准、运动、赛道。
 - 驾驶室视角配三面实时后视镜，另有跟车与俯视视角，支持昼夜切换与车灯。
-- 拉力赛车约 300 马力、四轮驱动，0–100 km/h 约 4 秒。采用单轨车辆模型，模拟载荷转移、轮胎侧偏与摩擦圆。各路面抓地不同（柏油 1.0、湿地 0.74、砂石 0.62、积雪 0.36），带手刹，以及 5 挡自动或序列式变速箱。
+- 拉力赛车约 300 马力、四轮驱动，0–100 km/h 约 4 秒。采用单轨车辆模型，模拟载荷转移、轮胎侧偏与摩擦圆。各路面的抓地（柏油 1.04、湿地 0.8、砂石 0.74、积雪 0.48）和滑动特性都不同：柏油突然松脱，砂石能稳定大角度侧滑。键盘、摇杆和倾斜转向按抓地力控制，打满就是前轮的极限。拉手刹、入弯带刹车，或在松散路面全油门都能开始漂移。带手刹，以及 5 挡自动或序列式变速箱。
 - 领航员用中文或英文播报每个弯道，按车速和抓地力提前提醒，画面上同步显示路书图标。路书直接由赛道曲率生成。中文语音为东北话，撞车、冲出赛道、落后幽灵车时还会念叨几句。英文语音尚未录制，仅显示图标和文字。
 - 3-2-1 倒计时起步（抢跑罚 5 秒），每个赛段设金、银、铜牌成绩，并可与自己最佳成绩的幽灵车比赛，实时显示差距。
 - 发动机声取自真实汽车录音，截成 16 段不同转速的循环，按转速和油门混合。拉力赛车另有涡轮哨音、泄压阀、排气回火和齿轮啸叫。还有各路面胎噪、碎石打底盘声、风噪与轮胎尖叫。

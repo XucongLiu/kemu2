@@ -12,7 +12,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const edge=document.createElement('div');edge.id='edge'
  const game=document.createElement('iframe'),url=new URL(location.href)
  url.searchParams.set('framed','')
- game.allow='fullscreen; autoplay; screen-wake-lock';game.title=document.title;game.src=url.href
+ game.allow='fullscreen; autoplay; screen-wake-lock; accelerometer; gyroscope';game.title=document.title;game.src=url.href
  document.body.replaceChildren(edge,game);document.head.append(style)
 
  function fit(){

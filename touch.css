@@ -53,6 +53,22 @@ body.touch.menuopen>#touch{display:none}
 .t-done ul{list-style:none;margin:0 0 13px;padding:0;font-size:13px;color:#ff9a6b;line-height:1.55}.t-done ul:empty{display:none}
 #touch .t-done [data-id=next]{background:#ff5517;color:#140d09}
 
+/* Steering by tilting: a pedal in each corner */
+#touch{--pedal:clamp(84px,14.5vw,132px)}
+.t-left{position:absolute;display:none;left:calc(var(--l) + var(--pedal) + 10px);bottom:var(--b);flex-direction:column-reverse;gap:8px}
+.tilt .t-left{display:flex}
+#touch .t-left button{height:52px;min-width:72px;font-size:15px}
+.tilt .t-pedals{right:var(--r);pointer-events:none}
+.tilt .t-pedal{width:var(--pedal)}
+.tilt .t-pedal[data-pedal=gas]{margin-left:auto}
+.tilt .three .t-pedal:not([data-pedal=gas]){width:calc(var(--pedal)*.74)}
+.tilt .three~.t-left{left:calc(var(--l) + var(--pedal)*1.48 + 17px)}
+.tilt .t-right{width:auto;right:calc(var(--r) + var(--pedal) + 10px)}
+.tilt .t-acts{margin:0}
+.tilt .t-mid{left:50%}
+.t-tilt{position:relative;width:124px;height:6px;margin:0 auto 9px;border-radius:3px;background:linear-gradient(90deg,#fffaf066,#fffaf026 48%,#fffaf0 48% 52%,#fffaf026 52%,#fffaf066);box-shadow:0 1px 4px #0008}
+.t-tilt i{position:absolute;left:calc(50% + var(--x,0%));top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;background:#ff5517;border:2px solid #fffaf0}
+
 /* The shared HUD, slimmed down: one small card under the tools */
 body.touch>#guide,body.touch.roadtest>#guide{left:var(--l);right:auto;top:calc(var(--t) + 47px);bottom:auto;transform:none;width:max-content;max-width:min(38vw,330px);max-height:none;min-height:0;padding:6px 12px;background:#10141bc4;border:0;border-left:3px solid #ff5517;border-radius:4px;clip-path:none;box-shadow:none;pointer-events:none;gap:1px}
 body.touch>#guide:before,body.touch>#guide:after,body.touch #title,body.touch #log,body.touch #result{display:none!important}

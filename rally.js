@@ -3,7 +3,7 @@ import { BIOMES } from './biomes.js'
 import { addLandmarks } from './landmarks.js'
 
 const PI = Math.PI, TAU = PI * 2, HW = 3.5
-const GRIP = { asphalt: 1.0, wet: 0.74, gravel: 0.62, snow: 0.36, grass: 0.5 }
+const GRIP = { asphalt: 1.04, wet: 0.8, gravel: 0.74, snow: 0.48, grass: 0.5 }
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const sig = t => 1 / (1 + Math.exp(-t))

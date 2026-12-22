@@ -2,6 +2,13 @@
 // rally car, about 300 hp and 1.32 t with its crew.
 // World plane: x/z with y up; heading s.a has forward f=(-sin a, -cos a), left l=(-cos a, sin a).
 // SI units; designed for fixed-step semi-implicit integration at dt = 0.01 s.
+//
+// How it is meant to feel: the car grips and follows the steering until the driver asks for a slide
+// (handbrake, brake or lift into the bend, or full gas on a loose road), and then holds a steady angle
+// that the gas and steering move. Keys, sticks and tilt steer by grip: they ask for a slip angle of the
+// front tyres, measured from where those wheels are already travelling, so full lock is always the most
+// the tyres can do and the wheels follow a slide by themselves, as they do in loose hands. Real steering
+// wheels get none of this.
 
 import {corner, transferRate} from './suspension.js'
 
@@ -12,16 +19,33 @@ const clip = (v, lim) => max(-lim, min(lim, v))
 // Vehicle & drivetrain constants
 const M = 1320, IZ = 1720, A_AXLE = 1.354, B_AXLE = 1.25, H_CG = .52, RW = .302, G = 9.81
 const GEARS = [3.2, 2.3, 1.7, 1.28, .97], REV_RATIO = 3.2, FINAL = 4.06, EFF = .9
-const IDLE = 900, REV_LIMIT = 7400, MAX_RPM = 7500, PACEJKA_C = 1.35
+const IDLE = 900, REV_LIMIT = 7400, MAX_RPM = 7500
 // Share of the drive that goes to the front axle, and the part of an axle's grip that the
 // differentials let the engine use. The rest is kept for cornering.
-const FRONT_DRIVE = .45, TRACTION = .86
+const FRONT_DRIVE = .4, TRACTION = .86, REAR_TRACTION = .9
+// Share of the front tyres' drive that is given up while they are cornering hard, so that gas does not
+// push the nose wide, and the front axle's share of the braking.
+const FRONT_YIELD = .65, FRONT_BRAKE = .64
+// Weight thrown onto the outside tyres costs grip: about 60 % of it at the front, which keeps the car stable.
+const ABS_YIELD = .3
+const YAW_EASE = .4, POWER = 1.1
+const TRACK = 1.48, LOAD_LOSS = .2, FRONT_ROLL = .6, REAR_TYRE = 1.12, REAR_STIFF = 1.25
 const UP_SHIFT = .09, DOWN_SHIFT = .12
 const RPM_PER_MS = FINAL * 60 / (2 * PI * RW)
 
-const SURF_B = {asphalt: 11, wet: 10, gravel: 7.5, snow: 7, grass: 6}
+// Tyre curve per surface: b is how sharply grip builds with slip angle and c how much is lost past the
+// peak. Tar peaks early and lets go; gravel keeps building into a deep slide, where the wheels dig in and
+// scrub off speed (dig); packed snow is in between. peak is the slip angle (rad) that full steering asks
+// for, hold the body angle (rad) at which the front wheels begin to steer out of the slide.
+const SURF = {
+  asphalt: {b: 11, c: 1.5, dig: 0, peak: .14, loose: .2, hold: .13},
+  wet: {b: 10, c: 1.45, dig: 0, peak: .16, loose: .35, hold: .15},
+  gravel: {b: 8, c: 1.22, dig: .2, peak: .27, loose: 1, hold: .3},
+  snow: {b: 8, c: 1.36, dig: .12, peak: .24, loose: 1, hold: .28},
+  grass: {b: 6, c: 1.3, dig: .25, peak: .3, loose: 1, hold: .28}
+}
 const SURF_ROLL = {asphalt: 0, wet: 0, gravel: .022, snow: .028, grass: .05}
-const SURF_GRIP = {asphalt: 1, wet: .78, gravel: .65, snow: .4, grass: .5}
+const SURF_GRIP = {asphalt: 1, wet: .8, gravel: .74, snow: .48, grass: .5}
 
 // Full-throttle engine torque curve (Nm), linear between control points; cut above rev limiter.
 function engineTorque(rpm) {
@@ -74,26 +98,32 @@ export function rallyDynamics(s, dt, p) {
   const surf = (p.surface ? p.surface(s.x, s.z) : null) || {kind: 'asphalt', grip: 1}
   const kind = surf.kind || 'asphalt'
   const mu = max(.05, surf.grip ?? SURF_GRIP[kind] ?? 1)
-  const B = SURF_B[kind] ?? 11
+  const tyre = SURF[kind] ?? SURF.asphalt
   const rollCoeff = .013 + (SURF_ROLL[kind] ?? 0)
   const ca = cos(s.a), sa = sin(s.a)
   const grade = (height(s.z + ca * b, s.x + sa * b) - height(s.z - ca * a, s.x - sa * a)) / L
   const slope = atan(-grade) // positive uphill
 
-  // Steering: direct on wheel hardware; filtered, speed-sensitive + counter-steer assist on keys
+  // Steering. The rate limit only smooths keys: a thumb, stick or tilt is already a moving hand.
   if (wheelDevice) {
     s.wheel = rawSteer
   } else {
     const returning = abs(rawSteer) < abs(s.wheel) || rawSteer * s.wheel < 0
-    s.wheel += clip(rawSteer - s.wheel, (returning ? 3.5 : 2.2) * dt)
+    s.wheel += clip(rawSteer - s.wheel, (p.analog ? 9 : returning ? 5 : 3.2) * dt)
   }
-  const speedFactor = max(.16, 1 / (1 + (u / 16) ** 2))
-  let delta = maxSteer * s.wheel * (wheelDevice ? 1 : speedFactor)
+  let delta = maxSteer * s.wheel
   if (!wheelDevice) {
-    const csBlend = clamp((u - 5) / 10, 0, 1) * (hb ? .35 : 1)
-    delta += .92 * atan2(vy - b * r, max(abs(u), 5)) * csBlend
-  }
-  delta = clip(delta, maxSteer)
+    // Parking speeds turn the wheels; from about 15 to 45 km/h this becomes steering by grip.
+    const byGrip = clamp((u - 4) / 8, 0, 1), way = max(abs(u), 4)
+    const travel = atan2(vy + a * r, way), want = s.wheel * mu * G * .95 / max(u, 8) * (1 + POWER * m.gas * tyre.loose)
+    // Body angle on the side the driver is steering into (positive = sliding tail out).
+    const slide = atan2(-vy, way) * sign(s.wheel || r)
+    const over = clamp((slide - tyre.hold * (hb ? 3 : 1)) / .3, 0, 1.4)
+    // Ease off as the turn reaches what was asked for, and steer out before a slide becomes a spin.
+    const ask = s.wheel * tyre.peak * (1 - over) - clip((r - want) * YAW_EASE * (1 + (u / 22) ** 2), tyre.peak * .95)
+    const free = delta / (1 + (u / 16) ** 2)
+    delta = clip(free + (travel + ask - free) * byGrip, max(maxSteer, .66 * byGrip))
+  } else delta = clip(delta, maxSteer)
 
   // Gearbox (automatic 5-speed in 'D', sequential 1..5 in manual, auto-clutch never stalls)
   let dir = 0, ratio = 0
@@ -166,33 +196,36 @@ export function rallyDynamics(s, dt, p) {
       }
     }
 
-    // Brakes (68/32 split, ABS clamped at 0.95*mu*Fz per axle) and handbrake (locks rear wheels)
+    // Brakes (ABS clamped at 0.95*mu*Fz per axle) and handbrake (locks rear wheels)
     const parkBrake = gear === 'P' ? .5 * M * G : 0
-    const fbfMax = .68 * 1.05 * M * G * m.brake + parkBrake
-    const fbrMax = hb ? .8 * mu * Fzr : .32 * 1.05 * M * G * m.brake + parkBrake
+    const fbfMax = FRONT_BRAKE * 1.05 * M * G * m.brake + parkBrake
+    const fbrMax = hb ? .8 * mu * Fzr : (1 - FRONT_BRAKE) * 1.05 * M * G * m.brake + parkBrake
     const fGrav = -M * G * sin(slope)
     const bSign = abs(u) > .02 ? sign(u) : sign(fDrive + fGrav)
 
     // Friction circle: clamp longitudinal axle forces first, then derive lateral capacity D
-    const frontCap = mu * Fzf, rearCap = mu * Fzr
-    const driveF = clip(fDrive * FRONT_DRIVE, TRACTION * frontCap)
-    const driveR = hb ? 0 : clip(fDrive * (1 - FRONT_DRIVE), TRACTION * rearCap)
-    const Fxf = clip(driveF + fEb * .5 - bSign * fbfMax, .95 * frontCap)
-    const Fxr = clip(driveR + (hb ? 0 : fEb * .5) - bSign * fbrMax, .95 * rearCap)
-    const Df = sqrt(max(0, frontCap * frontCap - Fxf * Fxf))
-    const Dr = hb ? .45 * rearCap : sqrt(max(0, rearCap * rearCap - Fxr * Fxr))
-
-    // Slip angles and Pacejka-style lateral forces per axle
+    const thrown = abs(m.lateral) * 2 * H_CG * M / TRACK // N, both axles, as a share of each axle below
+    const loss = (share, Fz) => 1 - LOAD_LOSS * min(1, (thrown * share / Fz) ** 2)
+    const frontCap = mu * Fzf * loss(FRONT_ROLL, Fzf), rearCap = mu * Fzr * loss(1 - FRONT_ROLL, Fzr) * REAR_TYRE
     const uRef = max(abs(u), 1)
     const af = delta - atan2(vy + a * r, uRef)
     const ar = -atan2(vy - b * r, uRef)
-    const Fyf = Df * sin(PACEJKA_C * atan(B * af))
-    const Fyr = Dr * sin(PACEJKA_C * atan(B * ar))
+    const driveF = clip(fDrive * FRONT_DRIVE, TRACTION * frontCap * (1 - FRONT_YIELD * min(1, abs(af) / tyre.peak)))
+    const driveR = hb ? 0 : clip(fDrive * (1 - FRONT_DRIVE), REAR_TRACTION * rearCap)
+    const hold = slip => 1 - ABS_YIELD * min(1, abs(slip) / tyre.peak)
+    const Fxf = clip(driveF + fEb * .5 - bSign * fbfMax, .95 * frontCap * hold(af))
+    const Fxr = clip(driveR + (hb ? 0 : fEb * .5) - bSign * fbrMax, .95 * rearCap * hold(ar))
+    const Df = sqrt(max(0, frontCap * frontCap - Fxf * Fxf))
+    const Dr = hb ? .45 * rearCap : sqrt(max(0, rearCap * rearCap - Fxr * Fxr))
+
+    // Lateral force per axle from its slip angle
+    const Fyf = Df * sin(tyre.c * atan(tyre.b * af))
+    const Fyr = Dr * sin(tyre.c * atan(tyre.b * REAR_STIFF * ar))
 
     // Longitudinal integration: clip passive resistance so brakes & rolling never reverse motion
     const cd = cos(delta), sd = sin(delta)
     const fAct = driveF * cd + driveR - dynW * Fyf * sd + fGrav - .42 * u * abs(u)
-    const fRes = abs(Fxf - driveF) * cd + abs(Fxr - driveR) + rollCoeff * M * G
+    const fRes = abs(Fxf - driveF) * cd + abs(Fxr - driveR) + (rollCoeff + tyre.dig * mu * dynW * min(1, 2.2 * abs(sin(atan2(vy, uRef))))) * M * G
     const uMid = u + (fAct / M + dynW * vy * r) * dt
     u = uMid - clip(uMid, (fRes / M) * dt)
     if ((gear === 'R' || dynW < .01) && u < -8) u = -8
@@ -206,7 +239,7 @@ export function rallyDynamics(s, dt, p) {
     r = clip(rKin + (rDyn - rKin) * dynW, 4)
 
     // Tyre slip indicator (0 = gripping, 1 = full slide / wheelspin / locked rear)
-    const latSlip = dynW * clamp((B * max(abs(af), abs(ar)) - 1.1) / 1.9, 0, 1)
+    const latSlip = dynW * clamp((max(abs(af), abs(ar)) / tyre.peak - .55) / 1.1, 0, 1)
     const spinSlip = clamp((abs(fDrive) - .9 * (frontCap + rearCap)) / max(.5 * (frontCap + rearCap), 1), 0, 1)
     rawSlip = max(latSlip, spinSlip, hb ? clamp(speed / 3, 0, 1) : 0)
   }
@@ -234,7 +267,7 @@ export function rallyDynamics(s, dt, p) {
     if (!(hb && z > 0)) spring.spin -= u * dt / RW
     const ground = height(roadZ, s.x + x * ca2 + z * sa2)
     spring.ground = ground
-    const load = -m.accel * z * .0052 - m.lateral * x * .0095
+    const load = -m.accel * z * .0052 - m.lateral * x * .012
     if (!spring.ready) { spring.travel = ground; spring.ready = true }
     corner(spring, ground, load, dt)
     spring.travel = ground + clip(spring.travel - ground, .11)

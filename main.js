@@ -19,6 +19,7 @@ import {roadExam} from './road-exam.js'
 import {rallyChassis,rallyDynamics} from './rally-dynamics.js'
 import {touch,TOUCH_EN,touchText} from './device.js'
 import {touchControls} from './touch.js'
+import {tiltSteering} from './tilt.js'
 import * as T from 'three'
 import {valley} from './valley.js'
 import {sedan} from './sedan.js'
@@ -57,7 +58,7 @@ let rallySeed=7
 const rallyRandom=()=>(rallySeed=rallySeed*16807%2147483647)/2147483647
 let rallyNav=null,yardView=null
 const mapName=()=>BIOMES[biome][lang]
-const bestKey=(i=biome)=>'rallyBest:'+BIOMES[i].id
+const bestKey=(i=biome)=>'rallyBest2:'+BIOMES[i].id // 2: times with the current handling
 function chooseBiome(i){
  const next=Number.isInteger(+i)&&BIOMES[+i]?Number(i):0
  if(biome===next)return
@@ -322,6 +323,11 @@ let paused=false,focus=0,glance=0,noticeUntil=0
 function notice(msg){$('toast').textContent=msg;noticeUntil=now()+1650}
 const force=steeringFeel({$,local,read,save,notice})
 const ground=surfaces({scene,tex,height,random}),audio=acoustics(),tunes=music()
+// Phone steering by tilt: 'rally' (default), 'all' or 'off'. tiltFull is the angle for full steering.
+const gyro=touch?tiltSteering():null
+let tiltMode=read('tilt','rally'),tiltFull=read('tiltFull',32)
+const tiltFor=isRally=>touch&&(tiltMode==='all'||tiltMode==='rally'&&isRally)
+const tilting=()=>tiltFor(rally)&&!auto&&gyro.live
 let musicVolume=read('music',40),voiceVolume=read('voice',80)
 const HOLD=3.7,JUMP=5 // seconds from the start line to green, and the penalty for leaving early
 const codriver=coDriver({text:(zh,en)=>textFor(zh,en),english:()=>lang==='en',context:()=>audio.context})
@@ -449,7 +455,7 @@ function inputs(dt){
  if(touch){
   if(auto&&rally&&!done){autopilot();return}
   const t=ui.input
-  gas=t.gas;brake=t.brake;clutch=t.clutch;steer=-t.steer
+  gas=t.gas;brake=t.brake;clutch=t.clutch;steer=-(tilting()?gyro.steer(tiltFull):t.steer)
   if(onRoad){focus=performance.now()<peekUntil?peek:0;glance=focus===1?1:focus===3?-1:0}
   return
  }
@@ -637,15 +643,17 @@ function cameraLabel(){
  $('camera').textContent=mode===4?textFor('追车 C','Chase C'):mode===1?textFor('环绕 C','Orbit C'):mode===3?textFor('电影 C','Cinematic C'):tr(mode===2?'俯视 C':'驾驶室 C')
 }
 function chase(tall){
- // Yaw follows the shortest arc. Residual yaw lag and velocity lead make slides legible.
+ // Looks partly where the car is going instead of where it points, so a slide turns the car on the
+ // screen while the road stays in view.
  const t=now()*.001,dt=clamp(t-lastRender,.001,.1),{a,v}=state
+ const going=a+clamp(atan2(state.vy||0,max(abs(v),6)),-.8,.8)*.55
  lastRender=t
- if(!drone)drone={a,speed:abs(v),pitch:0}
+ if(!drone)drone={a:going,speed:abs(v),pitch:0}
  const k=1-Math.exp(-dt*7),d=drone
- d.a+=clamp(atan2(sin(a-d.a),cos(a-d.a)),-.6,.6)*k
+ d.a+=clamp(atan2(sin(going-d.a),cos(going-d.a)),-.6,.6)*k
  d.speed+=(abs(v)-d.speed)*k
  const speed=min(1,d.speed/37),back=(tall?9:6.7)+speed*1.05
- const yaw=d.a-(state.vy||0)*.009
+ const yaw=d.a
  let reach=back
  if(rally)for(let r=1.5;r<=back;r+=.4){
   if(stageWorld.collide(state.x+r*sin(yaw),state.z+r*cos(yaw),.4)){reach=max(3.2,r-.65);break}
@@ -655,7 +663,7 @@ function chase(tall){
  const lift=(tall?3.5:2.55)+speed*.26+(back-reach)*.65
  cam.position.set(x,max(height(z,x)+1.2,car.position.y+lift+d.pitch*reach),z)
  const ahead=2.65+speed*3.1
- cam.lookAt(state.x-sin(a)*ahead,car.position.y+.82-d.pitch*ahead,state.z-cos(a)*ahead)
+ cam.lookAt(state.x-sin(going)*ahead,car.position.y+.82-d.pitch*ahead,state.z-cos(going)*ahead)
  cam.rotateZ(clamp(state.chassis.roll*.16,-.024,.024))
  if(rally&&lap.impact&&!reducedMotion.matches){
   const age=(now()-lap.impact)/1000
@@ -758,18 +766,20 @@ let groundKind='asphalt',lastX=0,lastZ=0
 // Demo driver for tests and the trailer: pure pursuit on the centreline, speed from the
 // tightest bend it can still brake for (cornering limit scaled by the surface grip).
 
-
+const DEMO_PACE=6.6 // m/s² of cornering per unit of grip
 function autopilot(){
  const w=stageWorld,{K,count}=w.samples,L=w.length,s=state
  const loc=w.locate(s.x,s.z,lap.i),v=max(abs(s.v),4),grip=w.surfaceAt(s.x,s.z,lap.i).grip
  const [tx,tz]=w.pose((loc.s+5+v*.62)%L)
  let err=atan2(-(tx-s.x),-(tz-s.z))-s.a;err=atan2(sin(err),cos(err))
- steer=clamp(err*2.3-(s.r||0)*.1)
+ // Curve to the point ahead, as wheel angle when slow and as a share of the grip at speed.
+ const bend=2*sin(err)/(5+v*.62),share=v*v*bend/(9.81*grip),byGrip=clamp((v-4)/8,0,1)
+ steer=clamp(atan(wb*bend)/maxSteer*(1+(v/16)**2)*(1-byGrip)+share*(.4+.6*min(1,abs(share)))*byGrip)
  let vmax=52
  for(let d=0;d<18+v*v/(9*grip);d+=4){
   const at=(loc.s+d)%L,k=abs(K[Math.floor(at/2)%count]),g=grip
   // brake for the bend with the grip of the surface the car is on now
-  vmax=min(vmax,Math.sqrt(g*(g<.5?3.85:g<.7?5.25:7.2)/max(k,1e-4)+2*4.2*min(grip,g)*d))
+  vmax=min(vmax,Math.sqrt(g*DEMO_PACE/max(k,1e-4)+2*4.2*min(grip,g)*d))
  }
  gas=clamp((vmax-v)*.45,0,1);brake=clamp((v-vmax)*.6,0,1);clutch=0
  // Stuck against a tree or rock: put the car back on the road a little further on.
@@ -791,7 +801,7 @@ function rallyStep(dt){
  }else if(lap.count>-2)lap.count-=dt
  lastX=s.x;lastZ=s.z
  groundKind=w.surfaceAt(s.x,s.z,lap.i).kind
- rallyDynamics(s,dt,{wb,maxSteer,manual,gear,gas,brake,steer,handbrake:hand?1:0,wheelDevice:auto||piloted||src.selectedIndex>1&&!!pad,engine,height,surface:(x,z)=>w.surfaceAt(x,z,lap.i)})
+ rallyDynamics(s,dt,{wb,maxSteer,manual,gear,gas,brake,steer,handbrake:hand?1:0,wheelDevice:src.selectedIndex>1&&!!pad&&!auto&&!piloted,analog:auto||piloted||touch||!!pad&&abs(steer)<1,engine,height,surface:(x,z)=>w.surfaceAt(x,z,lap.i)})
  // On the line the car stays put while the handbrake is on, so the engine can be revved.
  if(waiting&&(hand||gas<.08)&&!lap.jumped){s.x=lastX;s.z=lastZ;s.v=s.vy=s.r=0}
  if(w.collide(s.x,s.z,1.05)){
@@ -1010,7 +1020,7 @@ const ui=touch?touchControls({text:textFor,select,
   else $(id).click()
  }}):null
 function touchHud(){
- ui.update({gears:gears(),gear,kmh:abs(state.v)*3.6,wheel:state.wheel,clutch:manual&&!rally,manual,rally,signal,park,engine,cabin:!mode,
+ ui.update({tilt:tilting(),lean:gyro.steer(tiltFull),gears:gears(),gear,kmh:abs(state.v)*3.6,wheel:state.wheel,clutch:manual&&!rally,manual,rally,signal,park,engine,cabin:!mode,
   phase:onRoad?exam3.c.phase:'',aim:onRoad&&!mode&&kit?.focused,turned:mode!==1&&hypot(look,tilt)>.12,
   done,next:done&&!full&&!rally&&!onRoad&&(!exam||score>=80),
   result:resultFn?resultFn().replace(/ · R .*$/,''):'',medal:rally&&lap.end?.medal||'',
@@ -1066,21 +1076,24 @@ applyDom(document.body)
 {const s=read('suspension',null);if(s)setSuspension(s.hz,s.zeta)}
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 let menuScene=false
-const menu=createMenu({tr,getLang:()=>lang,setLang,start:play,
- items:l=>names.slice(0,l==='C1'?5:4),
- best:(i=biome)=>{const b=read(bestKey(i),null);return b==null?null:clock(b)},
- getSettings:()=>({alerts,spring:suspension.hz,damping:suspension.zeta,volume:+$('volume').value,music:musicVolume,voice:voiceVolume,season,night}),
- medals:(i=biome)=>({won:medalOf(BIOMES[i],read(bestKey(i),null)),goals:goals(BIOMES[i]).map(g=>({id:g.id,name:medalName(g.id),time:clock(g.time)}))}),
- setSettings(p){
+function applySettings(p){
   if(p.alerts!=null){alerts=!!p.alerts;save('alerts',alerts);$('deductions').classList.toggle('small',!alerts)}
   if(p.spring!=null||p.damping!=null){setSuspension(p.spring??suspension.hz,p.damping??suspension.zeta);save('suspension',{hz:suspension.hz,zeta:suspension.zeta})}
   if(p.volume!=null){$('volume').value=p.volume;$('volume').oninput()}
   if(p.music!=null){musicVolume=p.music;save('music',musicVolume)}
+  if(p.tilt!=null){tiltMode=p.tilt;save('tilt',tiltMode);if(tiltMode!=='off')gyro.ask().then(tiltAnswer)}
+  if(p.tiltFull!=null){tiltFull=p.tiltFull;save('tiltFull',tiltFull)}
   if(p.voice!=null){voiceVolume=p.voice;save('voice',voiceVolume)}
   if(p.season!=null){season=p.season;if(!rally&&!onRoad)ground.setSeason(season)}
   if(p.night!=null)night=!!p.night
   if(p.season!=null||p.night!=null)climate()
- },
+ }
+const menu=createMenu({tr,getLang:()=>lang,setLang,start:begin,
+ items:l=>names.slice(0,l==='C1'?5:4),
+ best:(i=biome)=>{const b=read(bestKey(i),null);return b==null?null:clock(b)},
+ getSettings:()=>({alerts,spring:suspension.hz,damping:suspension.zeta,volume:+$('volume').value,music:musicVolume,voice:voiceVolume,season,night,tilt:tiltMode,tiltFull}),
+ medals:(i=biome)=>({won:medalOf(BIOMES[i],read(bestKey(i),null)),goals:goals(BIOMES[i]).map(g=>({id:g.id,name:medalName(g.id),time:clock(g.time)}))}),
+ setSettings:applySettings,
  openDialog:k=>settings(k==='inputs'),
  resume:resumeGame,
  restart(){menu.hide();if(tutorial.active)play({kind:'tutorial'});else if(rally)reset();else $('restart').click()},
@@ -1089,6 +1102,19 @@ const tutorial=createTutorial({tr,finish(next){
  tutorial.stop()
  if(next==='menu')toMenu();else play(next==='rally'?{kind:'rally',license:'C2',demo:false}:{kind:'yard',license:'C2',mode:'single',item:0})
 }})
+// The question about the motion sensor has to be answered before the lights start counting down.
+let tiltTold=false,asking=false
+function tiltAnswer(works){
+ if(works||tiltTold)return
+ tiltTold=true;warn(textFor('不能使用倾斜转向，已改用滑动转向','Tilt steering is not available. Using the slider'))
+}
+function begin(cfg){
+ if(!tiltFor(cfg.kind==='rally')||cfg.demo||gyro.live){play(cfg);return}
+ if(asking)return
+ asking=true;gyro.ask().then(works=>{asking=false;play(cfg);tiltAnswer(works)})
+}
+// A game opened without the menu asks at the first tap.
+if(touch)document.addEventListener('click',()=>{if(tiltFor(rally)&&!menu.isOpen()&&!gyro.asked)gyro.ask().then(tiltAnswer)})
 function play(cfg){
  tutorial.stop();menu.hide();menuScene=false;document.body.classList.remove('tutoring','menuopen')
  auto=false;script=null;cine=null;mode=0;orbit=.43;orbitY=2.23
@@ -1114,7 +1140,7 @@ function toMenu(){
 }
 if(params.has('menu')||!navigator.webdriver&&![...params.keys()].some(k=>!['framed','mobile','desktop'].includes(k))){toMenu();menu.showTitle()}
 // Test hook (also used to record the trailer).
-window.kemu={play,hud,pilot(){piloted=true;autopilot();return {}},get codriver(){return codriver},get ghost(){return ghost},get music(){return [tunes.track,tunes.level]},chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},aimOf(id){const t=kit.aimOf(id);return {dx:look-t.look,dy:tilt-t.tilt}},get score(){return score},get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
+window.kemu={play,begin,settings:p=>applySettings(p),hud,pilot(){piloted=true;autopilot();return {}},get codriver(){return codriver},get ghost(){return ghost},get music(){return [tunes.track,tunes.level]},chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},aimOf(id){const t=kit.aimOf(id);return {dx:look-t.look,dy:tilt-t.tilt}},get score(){return score},get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
  get mode(){return mode},set mode(v){mode=v;cine=null},set night(v){if(rally)lap.night=v;else night=v;climate()},reset,checkpoint,
  // Put the car on the stage at distance s, already moving at v m/s.
  place(s,v=0){

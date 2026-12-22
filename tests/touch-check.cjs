@@ -14,12 +14,17 @@ const PIXEL='Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML
  const home='http://127.0.0.1:'+server.address().port+'/'
  const b=await pw.chromium.launch({channel:'chrome',args:['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']})
  const errors=[]
- async function phone(width,height,userAgent){
+ async function phone(width,height,userAgent,sensor){
   const c=await b.newContext({viewport:{width,height},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent})
   const page=await c.newPage(),wait=ms=>page.waitForTimeout(ms)
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
   // Safari's audio session: "playback" is what keeps the sound on when the silent switch is on.
   await page.addInitScript(()=>{Object.defineProperty(navigator,'audioSession',{value:{type:'auto'}});const A=AudioContext;window.AudioContext=class extends A{constructor(){super();window.sound=this}}})
+  // A phone with a motion sensor that asks first, as iPhones do.
+  if(sensor!=null)await page.addInitScript(allow=>{
+   window.tiltAsked=0;DeviceOrientationEvent.requestPermission=async()=>{window.tiltAsked++;return allow?'granted':'denied'}
+   setInterval(()=>{if(window.tiltNow&&tiltAsked)dispatchEvent(new DeviceOrientationEvent('deviceorientation',{alpha:0,beta:tiltNow[0],gamma:tiltNow[1]}))},16)
+  },sensor)
   await page.goto(home+'?menu')
   let game;for(let i=0;i<100&&!(game=page.frames().find(f=>f!==page.mainFrame()));i++)await wait(50)
   await game.waitForFunction(()=>window.kemu&&document.body.classList.contains('touch'))
@@ -116,8 +121,43 @@ const PIXEL='Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML
   await d.c.close();return {rally:{kmh,slowed}}
  }
 
+ // Tilting the phone steers, with the brake in the left corner and the gas in the right one.
+ async function tilted(){
+  const {rollOf,steerOf}=await import(require('node:url').pathToFileURL(path.join(root,'tilt.js')).href),near=(a,b)=>assert(Math.abs(a-b)<.01,a+' is not '+b)
+  // Upright page with a turned frame, and both ways round of a phone that rotates its page.
+  near(rollOf(20,-90,0,true),20);near(rollOf(-20,-90,0,true),-20);near(rollOf(20,-90,90),20);near(rollOf(-20,90,270),20)
+  assert(rollOf(12,-40,90)>9&&rollOf(12,-5,90)>9,'leaning back');assert.equal(steerOf(1,32),0);assert.equal(steerOf(-40,32),-1)
+  const out={}
+  for(const [w,h] of [[390,844],[844,390]]){
+   const d=await phone(w,h,IPHONE,true),hold=async roll=>{await d.get(([b,g])=>{window.tiltNow=[b,g]},[roll,-90+20]);await d.wait(350)}
+   // The motion question is asked by the tap that starts the rally, and the answer comes before the countdown.
+   await d.get(()=>{window.tiltNow=[0,-70];document.body.addEventListener('click',()=>kemu.begin({kind:'rally',license:'C1',biome:0}),{once:true})})
+   await d.tap([w>h?420:420,200]);await d.game.waitForFunction(()=>document.querySelector('#touch').classList.contains('tilt'),null,{timeout:5000})
+   assert.equal(await d.get(()=>window.tiltAsked),1,'asked once')
+   const at=await d.get(()=>[...document.querySelectorAll('.t-pedal')].filter(p=>!p.hidden).map(p=>[p.dataset.pedal,p.getBoundingClientRect().left+p.offsetWidth/2>innerWidth/2]))
+   assert.deepEqual(at,[['brake',false],['gas',true]]);assert(!await d.get(()=>document.querySelector('.t-steer').offsetWidth),'no slider')
+   await d.game.waitForFunction(()=>kemu.lap.running,null,{timeout:15000})
+   await d.down(1,'[data-pedal=gas]',.5,.1);await d.down(2,'[data-pedal=brake]',.5,.5);await d.wait(60)
+   const both=await d.get(()=>[...document.querySelectorAll('.t-pedal')].slice(1).map(p=>+p.style.getPropertyValue('--v')));assert(both[0]>.3&&both[0]<.9&&both[1]>.95,'both pedals '+both)
+   // A thumb that slides off a pedal stays on it.
+   await d.move(1,[380,300]);assert(await d.get(()=>+document.querySelector('[data-pedal=gas]').style.getPropertyValue('--v')>0),'gas kept')
+   await d.up(2);await d.move(1,'[data-pedal=gas]',.5,.1)
+   await hold(18);const right=await d.get(()=>kemu.state.wheel);await hold(-18);const left=await d.get(()=>kemu.state.wheel);await hold(0);const middle=await d.get(()=>kemu.state.wheel)
+   assert(right<-.3&&right>-.8&&left>.3&&left<.8&&Math.abs(middle)<.02,'tilt '+[right,left,middle])
+   await d.up(1);await d.down(3,'#touch [data-id=hand]');await d.up(3)
+   if(process.argv[2])await d.page.screenshot({path:path.join(process.argv[2],'tilt-'+w+'.png')})
+   // Without the sensor (or when the player says no) the slider comes back.
+   out[w]={right,left};await d.c.close()
+  }
+  const d=await phone(844,390,IPHONE,false)
+  await d.get(()=>kemu.begin({kind:'rally',license:'C2',biome:0}));await d.wait(1500)
+  assert(await d.get(()=>!!document.querySelector('.t-steer').offsetWidth&&/倾斜/.test(document.getElementById('task').textContent)),'falls back');await d.c.close()
+  return out
+ }
+
  async function overlap([w,h]){
-  const d=await phone(w,h,IPHONE),out=[]
+  const d=await phone(w,h,IPHONE,true),out=[]
+  if(w!==1180)await d.get(()=>{window.tiltNow=[0,-70];kemu.settings({tilt:'all'})});await d.wait(300)
   for(const lang of ['zh','en']){
    // The language button lives on the title screen.
    if(lang==='en'){await d.get(()=>[...document.querySelectorAll('#kmenu .km-lang-btn')].find(b=>b.textContent==='EN')?.click())}
@@ -157,7 +197,7 @@ const PIXEL='Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML
  }
 
  try{
-  const done=[...await Promise.allSettled([manualYard(),roadTest(),rally()]),...await Promise.allSettled([[667,331],[844,340],[932,430],[1180,820]].map(overlap)),...await Promise.allSettled([detection()])]
+  const done=[...await Promise.allSettled([manualYard(),roadTest(),rally(),tilted()]),...await Promise.allSettled([[667,331],[844,340],[932,430],[1180,820]].map(overlap)),...await Promise.allSettled([detection()])]
   for(const r of done)if(r.status==='rejected')console.error(r.reason);else if(r.value)console.log(JSON.stringify(r.value,null,1))
   assert(done.every(r=>r.status==='fulfilled'),'see above');assert.deepEqual(errors,[]);console.log('touch ok')
  }finally{await b.close();server.close()}

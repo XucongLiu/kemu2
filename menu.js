@@ -95,6 +95,11 @@ export const MENU_EN = {
   '声音': 'Audio',
   '音乐音量': 'Music',
   '领航员音量': 'Co-driver voice',
+  '倾斜手机转向': 'Tilt to steer',
+  '仅拉力赛': 'Rally only',
+  '全部': 'Always',
+  '打满方向的倾斜角度': 'Tilt for full steering',
+  '把手机当方向盘左右倾斜。左下角刹车，右下角油门。角度越小，转向越灵敏。': 'Turn the phone like a steering wheel. Brake in the left corner, gas in the right. A smaller angle steers more sharply.',
   '车辆音量': 'Car sounds',
   '考试提示': 'Exam HUD',
   '扣分醒目提示': 'Prominent scoring alerts',
@@ -1392,6 +1397,8 @@ export function createMenu(o = {}) {
       season: clamp(Math.round(Number.isFinite(raw.season) ? raw.season : 0), 0, 3),
       night: Boolean(raw.night),
       alerts: raw.alerts === undefined ? true : Boolean(raw.alerts),
+      tilt: raw.tilt || 'rally',
+      tiltFull: clamp(Math.round(Number.isFinite(raw.tiltFull) ? raw.tiltFull : 32), 18, 50),
     };
   }
 
@@ -2596,6 +2603,64 @@ export function createMenu(o = {}) {
 
     // Section: Controls
     scroll.append(el('div', 'km-sec', tr('控制')));
+    if (touch) {
+      const row = el('div', 'km-row');
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', tr('倾斜手机转向'));
+      const top = el('div', 'km-row-top');
+      top.append(el('span', 'km-row-label', tr('倾斜手机转向')));
+      const seg = el('div', 'km-seg');
+      const modes = [['off', '关'], ['rally', '仅拉力赛'], ['all', '全部']];
+      const buttons = modes.map(([id, label]) => {
+        const b = btn('km-seg-btn', tr(label), tr(label));
+        b.addEventListener('click', () => {
+          setFocus(rowIdx, { scroll: false });
+          setTilt(id);
+        });
+        return b;
+      });
+      const entry = {
+        el: row,
+        step: (dir) => setTilt(modes[clamp(modes.findIndex(([id]) => id === curSettings.tilt) + dir, 0, 2)][0]),
+      };
+      const paint = () => buttons.forEach((b, i) => {
+        const on = modes[i][0] === curSettings.tilt;
+        b.classList.toggle('km-active', on);
+        b.setAttribute('aria-pressed', String(on));
+        if (on) entry.focusEl = b;
+      });
+      const setTilt = (id) => {
+        applySettings({ tilt: id });
+        paint();
+      };
+      paint();
+      const rowIdx = addRow(entry);
+      seg.append(...buttons);
+      row.append(top, seg);
+
+      const angleRow = el('div', 'km-row');
+      const angleTop = el('div', 'km-row-top');
+      const angleVal = el('span', 'km-row-val', `${curSettings.tiltFull}°`);
+      angleTop.append(el('span', 'km-row-label', tr('打满方向的倾斜角度')), angleVal);
+      const angle = document.createElement('input');
+      Object.assign(angle, { type: 'range', min: '18', max: '50', step: '1', value: String(curSettings.tiltFull) });
+      angle.setAttribute('aria-label', tr('打满方向的倾斜角度'));
+      setRangeProgress(angle, curSettings.tiltFull, 18, 50);
+      const setAngle = (v) => {
+        const next = clamp(Math.round(v), 18, 50);
+        applySettings({ tiltFull: next });
+        angle.value = String(next);
+        angleVal.textContent = `${next}°`;
+        setRangeProgress(angle, next, 18, 50);
+      };
+      const angleIdx = addRow({ el: angleRow, focusEl: angle, step: (dir) => setAngle(curSettings.tiltFull + dir * 2) });
+      angle.addEventListener('input', () => {
+        setFocus(angleIdx, { scroll: false });
+        setAngle(parseInt(angle.value, 10));
+      });
+      angleRow.append(angleTop, angle);
+      scroll.append(row, angleRow, el('p', 'km-note', tr('把手机当方向盘左右倾斜。左下角刹车，右下角油门。角度越小，转向越灵敏。')));
+    }
     if (!touch) scroll.append(
       buildActionRow('输入设备与标定…', null, () => o.openDialog?.('inputs'))
     );

@@ -163,15 +163,17 @@ export function acoustics(){
   }
   gasWas=gas;shiftWas=shifting
   const roll=Math.min(1,(kmh/30)**1.2)*(.6+.4*Math.min(1,kmh/90))
+  // On a loose road a slide is heard as the wheels ploughing: louder, deeper, more stones.
+  const plough=surface==='gravel'||surface==='snow'?slip*Math.min(1,kmh/25):0
   for(const k of ROAD){
-   road[k].g.gain.setTargetAtTime(k===surface?roll*(cabin?.32:.5):0,t,.12)
-   road[k].src.playbackRate.setTargetAtTime(.75+Math.min(.6,kmh/200),t,.1)
+   road[k].g.gain.setTargetAtTime(k===surface?roll*(cabin?.32:.5)*(1+.9*plough):0,t,.12)
+   road[k].src.playbackRate.setTargetAtTime(.75+Math.min(.6,kmh/200)-.12*plough,t,.1)
   }
   wind.g.gain.setTargetAtTime(Math.min(.6,(kmh/130)**2)*(cabin?.3:.8),t,.15)
   skid.src.playbackRate.setTargetAtTime(.83+Math.abs(s.v)*.04,t,.055)
   skid.g.gain.setTargetAtTime(.79*slip*(surface==='asphalt'?1:surface==='wet'?.45:.2),t,.049)
   // Loose stones flick into the arches more often the faster the car goes.
-  if(surface==='gravel'&&kmh>8&&Math.random()<kmh/2400){
+  if(surface==='gravel'&&kmh>8&&Math.random()<kmh/2400*(1+2.5*plough)){
    const d=stones.buffer.duration
    shot(stones,(.12+Math.random()*.24)*(cabin?1.2:.8),.9+Math.random()*.3,Math.random()*(d-.45),.18+Math.random()*.25)
   }
