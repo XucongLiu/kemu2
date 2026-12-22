@@ -25,7 +25,7 @@ export function tiltSteering(){
  const turned=()=>{try{return parent!==self&&parent.innerHeight>parent.innerWidth}catch{return false}}
  function read(e){
   if(e.beta==null||e.gamma==null)return
-  const now=performance.now(),r=rollOf(e.beta,e.gamma,screen.orientation?.angle??globalThis.orientation??0,turned())
+  const now=performance.now(),r=rollOf(e.beta,e.gamma,globalThis.orientation??screen.orientation?.angle??0,turned())
   roll+=(r-roll)*(live?1-Math.exp(-min(100,now-at)/35):1);at=now;live=true
  }
  return {
