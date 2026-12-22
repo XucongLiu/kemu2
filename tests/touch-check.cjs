@@ -18,6 +18,8 @@ const PIXEL='Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML
   const c=await b.newContext({viewport:{width,height},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent})
   const page=await c.newPage(),wait=ms=>page.waitForTimeout(ms)
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
+  // Safari's audio session: "playback" is what keeps the sound on when the silent switch is on.
+  await page.addInitScript(()=>{Object.defineProperty(navigator,'audioSession',{value:{type:'auto'}});const A=AudioContext;window.AudioContext=class extends A{constructor(){super();window.sound=this}}})
   await page.goto(home+'?menu')
   let game;for(let i=0;i<100&&!(game=page.frames().find(f=>f!==page.mainFrame()));i++)await wait(50)
   await game.waitForFunction(()=>window.kemu&&document.body.classList.contains('touch'))
@@ -41,6 +43,8 @@ const PIXEL='Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML
   assert.deepEqual(await d.get(()=>[innerWidth,innerHeight]),[700,390],'turned frame')
   await d.tap('.km-start-cta');await d.wait(300)
   assert(await d.get(()=>document.querySelectorAll('.km-tab').length===5),'title tap opens the menu')
+  assert.deepEqual([await d.page.evaluate(()=>navigator.audioSession.type),await d.get(()=>navigator.audioSession.type)],['playback','playback'],'silent switch')
+  await d.game.waitForFunction(()=>window.sound?.state==='running',null,{timeout:8000})
   await d.get(()=>kemu.play({kind:'yard',license:'C1',mode:'single',item:2}));await d.wait(400)
   await d.tap('gear:1');assert.equal(await d.get(()=>kemu.gear),'N','no shift without the clutch')
   await d.down(1,'[data-pedal=clutch]',.5,.1);await d.tap('gear:1')

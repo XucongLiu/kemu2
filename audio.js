@@ -1,4 +1,5 @@
 import {clips} from './sounds.js'
+import {touch} from './device.js'
 // Layered engine and road audio. Every clip is an ElevenLabs sound effect made for
 // this game, except the tyre squeal (Freesound 71737, CC0). See assets/audio/CREDITS.md.
 //
@@ -8,6 +9,23 @@ import {clips} from './sounds.js'
 const ENGINE={idle:840,low:1890,mid:1870,high:1980,coast:1690,over:1860}
 const ROAD=['asphalt','wet','gravel','snow']
 const tri=(x,a,b,c)=>x<=a||x>=c?0:x<b?(x-a)/(b-a):(c-x)/(c-b)
+// iPhones mute web audio while the silent switch is on, unless the page says that it plays media.
+// Safari before 16.4 lacks that setting; there a silent looping <audio> element has the same effect.
+let hush=null
+function playback(){
+ if(!touch)return
+ if(navigator.audioSession){try{navigator.audioSession.type='playback'}catch{};return}
+ if(!/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent))return
+ if(!hush){
+  const n=8000,v=new DataView(new ArrayBuffer(44+n)),put=(at,s)=>[...s].forEach((c,i)=>v.setUint8(at+i,c.charCodeAt(0)))
+  put(0,'RIFF');v.setUint32(4,36+n,true);put(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true)
+  v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);put(36,'data');v.setUint32(40,n,true)
+  for(let i=0;i<n;i++)v.setUint8(44+i,128)
+  hush=new Audio(URL.createObjectURL(new Blob([v.buffer],{type:'audio/wav'})));hush.loop=true
+ }
+ if(hush.paused)hush.play().catch(()=>{})
+}
+playback()
 export function acoustics(){
  let ctx,engineBus,tone,master,layers={},road={},wind,skid,stones,startClip,starting=-9,running=false,ready=false
  const decode=async b64=>ctx.decodeAudioData(Uint8Array.from(atob(b64),c=>c.charCodeAt(0)).buffer)
@@ -33,9 +51,18 @@ export function acoustics(){
  }
  async function unlock(){
   if(!window.AudioContext)return
+  playback()
   if(ctx){if(ctx.state!=='running')await ctx.resume();return}
   ctx=new AudioContext()
-  master=ctx.createGain();master.connect(ctx.destination)
+  master=ctx.createGain()
+  if(touch){
+   // Phone speakers play almost nothing below 300 Hz, where most of the engine is. Cut the deep bass,
+   // lift the rest, and let a compressor hold the peaks.
+   const cut=ctx.createBiquadFilter(),lift=ctx.createBiquadFilter(),gain=ctx.createGain(),press=ctx.createDynamicsCompressor()
+   cut.type='highpass';cut.frequency.value=110;lift.type='highshelf';lift.frequency.value=420;lift.gain.value=7;gain.gain.value=3.2
+   press.threshold.value=-20;press.ratio.value=5;press.attack.value=.004;press.release.value=.16
+   master.connect(cut).connect(lift).connect(gain).connect(press).connect(ctx.destination)
+  }else master.connect(ctx.destination)
   tone=ctx.createBiquadFilter();tone.type='lowpass';tone.frequency.value=4000
   engineBus=ctx.createGain();engineBus.connect(tone).connect(master)
   const all=await Promise.all(Object.entries(clips).map(async([k,v])=>[k,await decode(v)]))
@@ -52,9 +79,11 @@ export function acoustics(){
   skid=loop({buffer:sb,norm:1},master)
   ready=true
  }
- for(const evt of ['pointerdown','pointerup','click','keydown'])addEventListener(evt,unlock)
+ for(const evt of ['pointerdown','pointerup','touchend','click','keydown'])addEventListener(evt,unlock)
  function mute(){if(ctx)master.gain.cancelScheduledValues(ctx.currentTime),master.gain.value=0}
  addEventListener('blur',mute);addEventListener('pagehide',mute)
+ // Calls and app switches interrupt iOS audio; pick it up again on return.
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ctx&&ctx.state!=='running')ctx.resume().catch(()=>{})})
  // s: car state (v m/s, chassis.rpm, chassis.gas). vol 0..1. slip 0..1 tyre scrub.
  // surface: 'asphalt' | 'wet' | 'gravel' | 'snow'.
  function update(s,vol,slip,engine,cabin,surface='asphalt'){

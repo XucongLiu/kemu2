@@ -535,13 +535,13 @@ let ping,prevWalk=false,drag=0
 function soundCue(id){
  if(!+$('volume').value||recording||!window.AudioContext)return
  ping??=new AudioContext()
- if(ping.state==='suspended')ping.resume().catch(()=>{})
+ if(ping.state!=='running')ping.resume().catch(()=>{})
  const horn=id==='horn',t=ping.currentTime,d=horn?.34:.08
  for(const hz of horn?[398,502]:id==='penalty'?[244,316]:[720]){
   const tone=ping.createOscillator(),amp=ping.createGain()
   tone.type=horn?'sawtooth':'sine'
   tone.frequency.setValueAtTime(hz,t);tone.frequency.exponentialRampToValueAtTime(hz*(horn?.98:.55),t+d)
-  amp.gain.setValueAtTime(.0001,t);amp.gain.linearRampToValueAtTime(+$('volume').value*.001,t+.007)
+  amp.gain.setValueAtTime(.0001,t);amp.gain.linearRampToValueAtTime(+$('volume').value*(touch?.004:.001),t+.007)
   amp.gain.exponentialRampToValueAtTime(.0001,t+d)
   tone.connect(amp);amp.connect(ping.destination);tone.start();tone.stop(t+d)
  }
