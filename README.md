@@ -21,6 +21,8 @@ A browser driving simulator built with three.js. It runs entirely offline from `
 
 ## Features
 - Main menu with 科目二, 科目三, Rally, Beginner tutorial and Settings, a pause menu, and a Chinese / English switch on the menu page.
+- Teaching mode for 科目二, in single drills and the full course: a prompt says what to do now and shows the key for it, the next step counts down in metres, a see-through car drives the right line ahead of you, and coloured lanes on the ground show where the front and rear wheels should roll. The plan is made again from where the car really is. It is off in the mock exam.
+- Wheel paths: an option that draws where all four wheels will roll as they are steered now, in the yard and in the road test.
 - A ten-step beginner tutorial: camera, gears, moving off, steering, stopping, indicators, reversing and parking.
 - Adjustable suspension: spring stiffness (1.0–3.5 Hz) and damping (0.20–1.00), with Comfort, Standard, Sport and Track presets.
 - Cabin view with three real-time mirrors, a chase camera and a top-down view. Day/night with headlights.
@@ -50,6 +52,7 @@ Open the same link. The page reads the browser's User-Agent and switches to phon
 | C | Camera: cabin → chase → orbit → top-down |
 | R | Yard: restart · Rally: back to the last checkpoint (+5 s) |
 | Q / E | Indicators |
+| T / L | Teaching mode (科目二 practice) / wheel paths |
 | Esc / H | Pause / minimal HUD |
 
 ### Road test controls
@@ -76,6 +79,8 @@ npm run sounds     # re-packs assets/audio/*.mp3 → sounds.js
 node tests/audio-check.cjs
 node tests/rally-physics.cjs
 node tests/rally-check.cjs   # eight complete simulated laps
+node tests/lesson-check.mjs  # simulated learners follow every lesson, judged by the game's own rules
+node tests/lesson-page.cjs   # the same in the real page, including the full course
 node tests/road-judge.mjs   # C1/C2 route and violation cases
 node tests/road-check.cjs
 node tests/controls-check.cjs
@@ -111,6 +116,8 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 - 菜单与拉力赛有背景音乐，最后一个分段换成更快的版本，音乐与车辆音量可分别调节。曲目为 Joth 与 MintoDog 的 CC0 作品。科目二、科目三不放音乐，与真实考试一致。
 - 主菜单：科目二、科目三、拉力赛、新手教程、设置；驾驶中 Esc 打开暂停菜单；主菜单可切换中文 / English。
 - 手机模式：手机或平板打开同一网址自动进入。挡位在上方，左下是可控深浅的踏板（C1 离合、刹车、油门；C2 刹车、油门），右下滑动方向盘，滑动画面转头。`?mobile` / `?desktop` 可强制切换。
+- 科目二教学模式：单项练习和全场连练可用。大字提示现在该做什么和对应按键，下一步按米数倒计时；半透明影子车在前面示范，地面彩色车道标出前后轮应走的路线，并按车辆实际位置随时重新规划。模拟考试中不显示。
+- 车轮轨迹：按现在的方向画出四个车轮将要走的路线，科目二和科目三都可用。
 - 新手教程十步：视角、挂挡、起步、转向、停车、转向灯、倒车、驻车。
 - 悬挂可调：弹簧刚度（1.0–3.5 Hz）与阻尼（0.20–1.00），预设舒适、标准、运动、赛道。
 - 驾驶室视角配三面实时后视镜，另有跟车与俯视视角，支持昼夜切换与车灯。
@@ -131,6 +138,7 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 | C | 切换视角：驾驶室 → 追车 → 环绕 → 俯视 |
 | R | 训练场：重练 · 拉力：回到上一检查点（罚时 5 秒） |
 | Q / E | 转向灯 |
+| T / L | 教学模式（科目二练习） / 车轮轨迹 |
 | Esc / H | 暂停 / 精简界面 |
 
 科目三按 F 确认绕车检查。鼠标拖动环视，点击高亮部件，也可按 Tab 切换后按 F 操作。手柄右杆环视，十字键上下选择，X 操作。完整说明见 [使用说明.md](使用说明.md)。

@@ -13,6 +13,8 @@ import {rallyStage} from './rally.js'
 import {BIOMES,goals,medalOf} from './biomes.js'
 import {coDriver,beep} from './pace.js'
 import {recorder,replay,ghostCar} from './ghost.js'
+import {lessons} from './lesson.js'
+import {lessonView} from './lesson-view.js'
 import {roadWorld} from './road-world.js'
 import {roadControls} from './road-controls.js'
 import {roadExam} from './road-exam.js'
@@ -207,6 +209,8 @@ const mirrors=[-1,0,1].map(s=>{
 let mirrorTurn=0,stale=0
 const glassAt=[]
 const ghost=ghostCar({scene,car,parts:[outside,...tires]})
+const tutor=lessons({wb,maxSteer,front,rear,half}),coach=lessonView({scene,tex,car,outside,height:(z,x)=>height(z,x),shape:{wb,front,rear,half,trackF:.73,trackR:.75,radius:.302},ghostCar})
+cam.layers.enable(1)
 const defaults=[119,0,69,23,22,23,22,0,5]
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem('k2'+k))??d}catch{return d}}
 const save=(k,v)=>{try{localStorage.setItem('k2'+k,JSON.stringify(v))}catch{}}
@@ -326,7 +330,7 @@ let musicVolume=read('music',40),voiceVolume=read('voice',80)
 const HOLD=3.7,JUMP=5 // seconds from the start line to green, and the penalty for leaving early
 const codriver=coDriver({text:(zh,en)=>textFor(zh,en),english:()=>lang==='en',context:()=>audio.context})
 const roadAtmosphere={cloud:.22,fog:new T.Color(0xffe6c6),density:.0048,sun:new T.Color(0xffdfad),sunI:2.45,amb:1.04}
-let alerts=read('alerts',true)
+let alerts=read('alerts',true),teach=read('teach',false),trails=read('trails',false)
 const activeNight=()=>rally?(lap.night??BIOMES[biome].night):onRoad?false:night
 let season=read('season',0),night=read('night',false)
 function climate(){
@@ -665,7 +669,7 @@ function chase(tall){
 }
 
 function reset(fresh=true){
- $('deductions').replaceChildren();drone=null;cine=null;autoStall=0
+ $('deductions').replaceChildren();drone=null;cine=null;autoStall=0;endLesson()
  force.off()
  if(paused)pause()
  if(fresh){score=100;$('log').textContent=''}
@@ -737,6 +741,8 @@ onkeydown=e=>{
  let id={c:'camera',q:'left',e:'right',r:'restart',' ':'park'}[k];if(id)$(id).click()
  if(k==='escape'){if(!paused)pause();$('toast').textContent='';menu.showPause()}
  if(k==='h')document.body.classList.toggle('minimal')
+ if(k==='t'&&!onRoad&&!rally&&!tutorial.active)setTeach(!teach)
+ if(k==='l'&&!rally)setTrails(!trails)
  if(k==='i'&&(gear==='N'||clutch))engine=true
  if(manual){if(/^[0-5]$/.test(k)||k==='b')select(k==='b'?'R':k==='0'?'N':k)}
  else if(/^[1-4]$/.test(k))select(gears()[+k-1])
@@ -941,6 +947,100 @@ function finish(){
  resultFn=()=>tr('全场完成 · {score} 分 · 按 R 再练',{score})
  $('result').textContent=resultFn()
 }
+// Teaching: prompts, a shadow car on the right path and the lanes its wheels take. Practice only, never in the mock exam.
+let lesson='',lanes=null,lanesOf=null
+const habits=read('habits',{})
+function endLesson(){
+ if(lesson)save('habits',habits)
+ lesson='';lanes=lanesOf=null;tutor.stop()
+}
+function setTeach(on){
+ teach=on;save('teach',teach);endLesson();rendered=''
+ const key=touch?'':' · T'
+ notice(textFor(on?'教学模式已开启':'教学模式已关闭',on?'Teaching mode on':'Teaching mode off')+key)
+ // A lesson begins at the start of its exercise.
+ if(on&&!full&&!onRoad&&!rally&&!exam&&started)reset()
+}
+function setTrails(on){
+ trails=on;save('trails',trails);rendered=''
+ notice(textFor(on?'车轮轨迹已显示':'车轮轨迹已隐藏',on?'Wheel paths shown':'Wheel paths hidden')+(touch?'':' · L'))
+}
+// The way from here to the next exercise: straight lines with rounded corners, for the rear axle.
+function wayTo(i){
+ const x=state.x+rear*sin(state.a),z=state.z+rear*cos(state.a),pts=[[x,z],...{
+  1:[[-39,15.2],[6,15.2]],3:[[max(x+4,12),15.1],[26,15.1]],2:[[28.65,z-5],[28.65,-14]],
+  4:manual?[[9,-35.25],[-12,-35.25]]:[[9,-26],[-50,-26]]}[i]],out=[],R=i===4?5.6:6.6
+ const put=([x,z])=>{
+  const q=out.at(-1),d=q?hypot(x-q.x,z-q.z):0
+  if(q&&d<1e-3)return
+  const yaw=q?atan2(q.x-x,q.z-z):state.a
+  if(out.length===1)q.yaw=yaw
+  out.push({x,z,yaw,k:0,s:q?q.s+d:0})
+ }
+ const run=([x,z],[X,Z])=>{const n=max(1,Math.ceil(hypot(X-x,Z-z)/.2));for(let j=0;j<=n;j++)put([x+(X-x)*j/n,z+(Z-z)*j/n])}
+ let at=pts[0]
+ for(let j=1;j<pts.length;j++){
+  const p=pts[j],next=pts[j+1],a=atan2(at[0]-p[0],at[1]-p[1])
+  if(!next){run(at,p);break}
+  let turn=atan2(p[0]-next[0],p[1]-next[1])-a;turn=atan2(sin(turn),cos(turn))
+  const cut=R*tan(abs(turn)/2),n=Math.ceil(abs(turn)*R/.2),d=n&&2*R*sin(abs(turn)/n/2)
+  let q=[p[0]+cut*sin(a),p[1]+cut*cos(a)]
+  run(at,q)
+  for(let m=0;m<n;m++){const b=a+turn*(m+.5)/n;q=[q[0]-d*sin(b),q[1]-d*cos(b)];put(q)}
+  at=q
+ }
+ // Averaged over two metres, so that each bend starts and ends as gradually as a wheel can be turned.
+ const soft=out.map((q,j)=>{
+  const n=min(5,j,out.length-1-j),part=out.slice(j-n,j+n+1)
+  return {x:part.reduce((v,p)=>v+p.x,0)/part.length,z:part.reduce((v,p)=>v+p.z,0)/part.length,yaw:q.yaw,k:0,s:0}
+ })
+ for(let j=1;j<soft.length;j++){const p=soft[j-1],q=soft[j];q.s=p.s+hypot(q.x-p.x,q.z-p.z);q.yaw=atan2(p.x-q.x,p.z-q.z)}
+ for(let j=1;j<soft.length-1;j++){const d=soft[j+1].yaw-soft[j].yaw;soft[j].k=atan2(sin(d),cos(d))/max(.05,soft[j+1].s-soft[j].s)}
+ return soft
+}
+function teachTick(dt){
+ if(!teach||exam||onRoad||rally||done||menuScene||tutorial.active){if(lesson)endLesson();return}
+ // The lanes to the next exercise stay until the car is straight: the judge counts it as arrived halfway round the bend.
+ const turning=()=>{
+  const c=tutor.current(),e=c?.path.at(-1)
+  return e&&c.s<c.length-1&&(abs(sin(state.a-e.yaw))>.05||abs(state.wheel)>.15)
+ }
+ const way=full&&(entering||item===4&&!manual||lesson==='way'+item&&!phase&&turning()),name=(way?'way':'item')+item
+ if(lesson!==name){
+  // Switched on in the middle of an exercise of the full course: wait for the next one.
+  if(!way&&full&&phase&&!lesson)return
+  if(lesson)save('habits',habits)
+  lesson=name
+  if(way)tutor.travel(wayTo(item),{zh:'慢慢开，车轮沿着彩色车道走',en:'Slowly, wheels on the coloured lanes'})
+  else tutor.begin({item,full,manual,mirrored:full&&layouts[item].side<0,memory:habits})
+ }
+ const p=full&&!way?layouts[item].local(state):state
+ tutor.tick(dt,{x:p.x,z:p.z,a:p.a,v:state.v,wheel:state.wheel,gear,signal,park,c:state.c,engine,phase,analog:!!pad||touch})
+}
+// The key that does it on the device in use.
+function keyOf(kind){
+ const at={gearR:0,gearD:1,back:2,ahead:2,stop:2,left:3,leftSome:3,right:4,rightSome:4,signalL:5,signalR:6,signalOff:signal===1?5:6,handbrake:7,release:7,ignition:8}[kind]
+ if(at==null)return 'wheel'
+ const brake=textFor('刹','Brk')
+ return (touch?['R',manual?'1':'D',brake,'↺','↻','◀','▶','P',textFor('点火','Start')]:
+  src.selectedIndex===1?['LB','RB','LT','L←','L→','Q','E','A','I']:
+  src.selectedIndex>1?[manual?'R':'○',manual?'1':'×',brake,'↺','↻','◀','▶','□','I']:
+  [manual?'B':'2',manual?'1':'4','S','A','D','Q','E',textFor('空格','Space'),'I'])[at]
+}
+function teachHud(dt){
+ const c=lesson&&!menuScene&&!done?tutor.current():null
+ document.body.classList.toggle('lessoning',!!c)
+ document.body.classList.toggle('outside',!!mode)
+ if(c&&c.path!==lanesOf){
+  lanesOf=c.path
+  const l=full&&lesson.startsWith('item')?layouts[item]:null
+  lanes=c.path?.map(p=>{const [x,z]=l?l.world(p.x,p.z):[p.x,p.z];return {x,z,a:l?l.yaw+p.yaw*l.side:p.yaw,k:(p.k||0)*(l?l.side:1),s:p.s}})
+ }
+ coach.update(c&&{...c,path:lanes||[],wheel:state.wheel},{dt:paused?0:dt,cockpit:!mode,x:state.x,z:state.z,a:state.a,key:c?keyOf(c.key||c.kind):'',lang,
+  status:touch?tr('{score} 分  ·  {sec} 秒',{score,sec:elapsed.toFixed(0)}):'',hidden:paused||menu.isOpen()})
+ const free=trails&&!c&&!rally&&!menuScene&&!done&&!exam&&(!onRoad||['start','drive'].includes(exam3.c.phase))
+ coach.live(free?{x:state.x+rear*sin(state.a),z:state.z+rear*cos(state.a),a:state.a,k:tan(maxSteer*state.wheel)/wb,v:state.v,dir:gear==='R'||state.v<-.2?-1:1}:null)
+}
 // Ghost, co-driver, countdown and finish card.
 function stageHud(){
  const on=rally&&!menuScene
@@ -1069,10 +1169,12 @@ let menuScene=false
 const menu=createMenu({tr,getLang:()=>lang,setLang,start:play,
  items:l=>names.slice(0,l==='C1'?5:4),
  best:(i=biome)=>{const b=read(bestKey(i),null);return b==null?null:clock(b)},
- getSettings:()=>({alerts,spring:suspension.hz,damping:suspension.zeta,volume:+$('volume').value,music:musicVolume,voice:voiceVolume,season,night}),
+ getSettings:()=>({alerts,teach,trails,spring:suspension.hz,damping:suspension.zeta,volume:+$('volume').value,music:musicVolume,voice:voiceVolume,season,night}),
  medals:(i=biome)=>({won:medalOf(BIOMES[i],read(bestKey(i),null)),goals:goals(BIOMES[i]).map(g=>({id:g.id,name:medalName(g.id),time:clock(g.time)}))}),
  setSettings(p){
   if(p.alerts!=null){alerts=!!p.alerts;save('alerts',alerts);$('deductions').classList.toggle('small',!alerts)}
+  if(p.teach!=null&&p.teach!==teach)setTeach(!!p.teach)
+  if(p.trails!=null&&p.trails!==trails)setTrails(!!p.trails)
   if(p.spring!=null||p.damping!=null){setSuspension(p.spring??suspension.hz,p.damping??suspension.zeta);save('suspension',{hz:suspension.hz,zeta:suspension.zeta})}
   if(p.volume!=null){$('volume').value=p.volume;$('volume').oninput()}
   if(p.music!=null){musicVolume=p.music;save('music',musicVolume)}
@@ -1114,7 +1216,7 @@ function toMenu(){
 }
 if(params.has('menu')||!navigator.webdriver&&![...params.keys()].some(k=>!['framed','mobile','desktop'].includes(k))){toMenu();menu.showTitle()}
 // Test hook (also used to record the trailer).
-window.kemu={play,hud,pilot(){piloted=true;autopilot();return {}},get codriver(){return codriver},get ghost(){return ghost},get music(){return [tunes.track,tunes.level]},chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},aimOf(id){const t=kit.aimOf(id);return {dx:look-t.look,dy:tilt-t.tilt}},get score(){return score},get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
+window.kemu={play,hud,pilot(){piloted=true;autopilot();return {}},get codriver(){return codriver},get ghost(){return ghost},get music(){return [tunes.track,tunes.level]},chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},aimOf(id){const t=kit.aimOf(id);return {dx:look-t.look,dy:tilt-t.tilt}},get score(){return score},get lesson(){return lesson&&tutor.current()},get phase(){return phase},get item(){return item},get done(){return done},get manual(){return manual},get signal(){return signal},get park(){return park},get faults(){return Array.from($('log').children,p=>p.dataset.msg)},setTeach,setTrails,get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
  get mode(){return mode},set mode(v){mode=v;cine=null},set night(v){if(rally)lap.night=v;else night=v;climate()},reset,checkpoint,
  // Put the car on the stage at distance s, already moving at v m/s.
  place(s,v=0){
@@ -1193,7 +1295,7 @@ function advance(dt,t,draw=true){
  if(script){const o=script(state)||{};if(o.gas!=null)gas=o.gas;if(o.brake!=null)brake=o.brake;if(o.steer!=null)steer=o.steer}
  const active=!dialog.open&&!block&&!paused,delta=dt
  force.tick(t,pad,conf,src.selectedIndex,state.v,brake,gear,block,paused,dialog)
- if(active){dt*=timeScale;while(dt>0){step(min(.01,dt));dt-=.01}}
+ if(active){dt*=timeScale;const span=dt;while(dt>0){step(min(.01,dt));dt-=.01}teachTick(span)}
  if(!draw)return
  const skid=tireSlip()
  if(!paused&&!dialog.open)ground.update(delta,state,rally&&groundKind!=='asphalt'&&groundKind!=='wet'?0:skid,mode===3&&cine?cine:null)
@@ -1206,14 +1308,14 @@ function advance(dt,t,draw=true){
   rallyWeather(roadAtmosphere,false,state.x,0,state.z)
  }
  if(rally)rallyWeather(stageWorld.atmosphere(lap.s),activeNight(),state.x,height(state.z),state.z)
- hud()
+ hud();teachHud(delta)
  if(touch&&!menu.isOpen())touchHud()
  document.body.classList.toggle('menuopen',menu.isOpen())
  if(menuScene&&!reducedMotion.matches){orbit+=delta*.068;orbitY=1.52+.22*sin(orbit*2.4)}
  if(tutorial.active)tutorial.tick({kmh:abs(state.v)*3.6,v:state.v,gear,gas,brake,steer:-steer,mode,signal,handbrake:!!park,paused:paused||dialog.open,dt:delta})
  // Parked cars and paused scenes do not need four identical renders on every animation frame.
  const m=state.chassis
- const stamp=[(onRoad||mode===4||rally||season===1||season===3||ground.moving())&&!paused&&!dialog.open?round(t/(rally?8:33)):0,innerWidth,innerHeight,item,mode,view.join(),look,tilt,orbit,orbitY,focus,glance,gear,park,brake>.08,signal,signal&&t%820<410,state.x,state.z,state.a,state.wheel,round(m.rpm),round(m.pitch*10000),round(m.roll*10000),round(m.lift*10000),round(state.v*100)].join('|')
+ const stamp=[(onRoad||mode===4||rally||season===1||season===3||ground.moving())&&!paused&&!dialog.open?round(t/(rally?8:33)):0,lesson&&!paused?round(t/16):0,trails,innerWidth,innerHeight,item,mode,view.join(),look,tilt,orbit,orbitY,focus,glance,gear,park,brake>.08,signal,signal&&t%820<410,state.x,state.z,state.a,state.wheel,round(m.rpm),round(m.pitch*10000),round(m.roll*10000),round(m.lift*10000),round(state.v*100)].join('|')
  if(stamp!==rendered)stale=touch?3:1
  if(stale>0||recording){stale--;render();rendered=stamp}
 }

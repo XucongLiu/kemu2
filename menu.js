@@ -100,6 +100,15 @@ export const MENU_EN = {
   '扣分醒目提示': 'Prominent scoring alerts',
   '科目二 / 科目三扣分居中放大提示，关闭则在右下角精简显示。': 'Show Kemu2 / Kemu3 penalty alerts centered when on, or compact at bottom-right when off.',
   '右下精简': 'Compact',
+  '教学': 'Teaching',
+  '教学模式': 'Teaching mode',
+  '逐步提示、影子车和车轮路线，用于单项和全场练习':
+    'Step-by-step prompts, a shadow car and wheel lanes, in single drills and the full course',
+  '车轮轨迹': 'Wheel paths',
+  '按现在的方向，画出四个车轮将要走的路线，科目三也可用':
+    'Shows where the four wheels will roll as they are steered now, in the road test too',
+  '关闭': 'Off',
+  '开启': 'On',
   '居中醒目': 'Center',
   '场地': 'Track',
   '科目二场地': 'Kemu2 Track',
@@ -1392,6 +1401,8 @@ export function createMenu(o = {}) {
       season: clamp(Math.round(Number.isFinite(raw.season) ? raw.season : 0), 0, 3),
       night: Boolean(raw.night),
       alerts: raw.alerts === undefined ? true : Boolean(raw.alerts),
+      teach: Boolean(raw.teach),
+      trails: Boolean(raw.trails),
     };
   }
 
@@ -1622,6 +1633,49 @@ export function createMenu(o = {}) {
     return row;
   }
 
+  // An on/off setting as a row with two buttons.
+  function buildSwitchRow(labelKey, subKey, key) {
+    const row = el('div', 'km-row');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', tr(labelKey));
+    const top = el('div', 'km-row-top');
+    const main = el('span', 'km-row-main');
+    main.append(el('span', 'km-row-label', tr(labelKey)), el('span', 'km-row-sub', tr(subKey)));
+    top.append(main);
+    const seg = el('div', 'km-seg');
+    const buttons = ['关闭', '开启'].map((t) => btn('km-seg-btn', tr(t), tr(labelKey) + ' · ' + tr(t)));
+    const entry = {
+      el: row,
+      focusEl: null,
+      step: (dir) => set(dir > 0),
+      activate: () => set(!curSettings[key]),
+    };
+    const show = () => {
+      entry.focusEl = buttons[Number(curSettings[key])];
+      buttons.forEach((b, i) => {
+        const on = Boolean(i) === curSettings[key];
+        b.classList.toggle('km-active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+    };
+    const set = (val) => {
+      if (val === curSettings[key]) return;
+      applySettings({ [key]: val });
+      show();
+    };
+    show();
+    const rowIdx = addRow(entry);
+    buttons.forEach((b, i) =>
+      b.addEventListener('click', () => {
+        setFocus(rowIdx, { scroll: false });
+        set(Boolean(i));
+      })
+    );
+    seg.append(...buttons);
+    row.append(top, seg);
+    return row;
+  }
+
   function buildActionRow(labelKey, subKey, onActivate, extraCls = '', chevron = '›') {
     const labelText = tr(labelKey);
     const b = btn('km-row' + (extraCls ? ' ' + extraCls : ''), null, labelText);
@@ -1763,9 +1817,12 @@ export function createMenu(o = {}) {
       })
     );
 
+    curSettings = readSettings();
+    scroll.append(buildSwitchRow('教学模式', '逐步提示、影子车和车轮路线，用于单项和全场练习', 'teach'));
+
     const toggleSingle = () => {
       singleExpanded = !singleExpanded;
-      focusIdx = singleExpanded ? 2 : 1;
+      focusIdx = singleExpanded ? 3 : 2;
       render({ animate: false, preserveScroll: true });
     };
     const singleBtn = buildActionRow(
@@ -2431,6 +2488,11 @@ export function createMenu(o = {}) {
       row.append(top, volInput);
       scroll.append(row);
     }
+
+    // Section: teaching
+    scroll.append(el('div', 'km-sec', tr('教学')));
+    scroll.append(buildSwitchRow('教学模式', '逐步提示、影子车和车轮路线，用于单项和全场练习', 'teach'));
+    scroll.append(buildSwitchRow('车轮轨迹', '按现在的方向，画出四个车轮将要走的路线，科目三也可用', 'trails'));
 
     // Section: Prominent scoring alerts (Kemu2 / Kemu3)
     scroll.append(el('div', 'km-sec', tr('考试提示')));

@@ -13,7 +13,9 @@ export const layouts=[
 ].map(([x,z,a,b,c,d,yaw])=>({
  matrix:new T.Matrix4().set(a,0,b,x, 0,1,0,0, c,0,d,z, 0,0,0,1),
  local:s=>({x:(s.x-x)*a+(s.z-z)*c,z:(s.x-x)*b+(s.z-z)*d,a:(s.a-yaw)*(a*d-b*c),v:s.v}),
- world:(u,v)=>[x+a*u+b*v,z+c*u+d*v]
+ world:(u,v)=>[x+a*u+b*v,z+c*u+d*v],
+ // side: 1, or -1 for the mirrored exercises, where left and right change places.
+ side:a*d-b*c,yaw
 }))
 export function approach(i,{x,z,a},manual){
  switch(i){

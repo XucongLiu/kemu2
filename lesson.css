@@ -1,0 +1,65 @@
+#lesson{
+ position:fixed;z-index:12;box-sizing:border-box;pointer-events:none;
+ left:max(50%,calc(var(--hud-edge,1.55vw) + min(366px,31vw) + min(280px,20vw) + 10px));
+ bottom:calc(var(--hud-bottom,2.5vh) + 68px);transform:translateX(-50%);width:min(560px,40vw);
+ display:grid;grid-template-columns:58px minmax(0,1fr);align-items:start;gap:12px;padding:12px 15px;
+ color:var(--light);background:var(--panel);border:1px solid var(--line,#ffffff26);
+ border-left:3px solid var(--heat);border-radius:13px;box-shadow:0 6px 21px #10182355;
+ font:500 13px/1.35 "Microsoft YaHei UI","PingFang SC","Noto Sans SC",sans-serif;
+ --lesson-orange:color-mix(in srgb,var(--heat) 66%,#ffd1a0);
+}
+#lesson[hidden],#lesson [hidden],body.menuopen #lesson,body.minimal #lesson{display:none!important}
+#lesson .lesson-cue{display:grid;justify-items:center;gap:3px;text-align:center}
+#lesson .lesson-key{
+ display:grid;place-items:center;position:relative;width:48px;height:48px;border-radius:50%;
+ color:var(--light);background:#ffffff0b;
+}
+#lesson kbd{font-family:inherit;font-size:13px;font-weight:800;line-height:1.1;max-width:38px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lesson .lesson-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);fill:none;stroke:#ffffff26;stroke-width:2.5}
+#lesson .lesson-progress{stroke:var(--lesson-orange);stroke-linecap:round;stroke-dasharray:100}
+#lesson .lesson-wheel{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round}
+#lesson .lesson-distance{color:var(--lesson-orange);font-size:11px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+#lesson.is-now .lesson-key{animation:lesson-pulse 1.15s ease-in-out infinite}
+@keyframes lesson-pulse{50%{box-shadow:0 0 0 4px #ff9a5e45;background:#ff9a5e24}}
+@media(prefers-reduced-motion:reduce){#lesson.is-now .lesson-key{animation:none}}
+#lesson .lesson-copy{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+#lesson .lesson-words{font-size:clamp(17px,1.65vw,24px);font-weight:800;line-height:1.18}
+#lesson .lesson-en,#lesson .lesson-tip,#lesson .lesson-status{color:var(--mute,#c1c7d0)}
+#lesson .lesson-en{margin-top:2px}
+#lesson .lesson-next,#lesson .lesson-tip.is-fast{color:var(--lesson-orange)}
+#lesson .lesson-en:empty,#lesson .lesson-next:empty,#lesson .lesson-tip:empty,#lesson .lesson-status:empty,#lesson .lesson-grade:empty{display:none}
+#lesson .lesson-tip,#lesson .lesson-status{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lesson .lesson-steer{position:relative;height:7px;margin:6px 7px 3px;border-radius:6px;background:#ffffff25}
+#lesson .lesson-steer::before,#lesson .lesson-steer i,#lesson .lesson-steer b{position:absolute;top:50%;transform:translate(-50%,-50%)}
+#lesson .lesson-steer::before{content:"";left:50%;width:1px;height:11px;background:#fff4de80}
+#lesson .lesson-steer i{left:var(--want,50%);width:15px;height:11px;border-radius:8px;background:var(--lesson-orange)}
+#lesson .lesson-steer.is-aligned i{background:#7de3a5}
+#lesson .lesson-steer b{left:var(--wheel,50%);width:3px;height:13px;border-radius:3px;background:white;box-shadow:0 0 0 1px #14182080}
+#lesson .lesson-grade{
+ position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;
+ padding:4px 11px;border:1px solid currentColor;border-radius:20px;background:var(--panel);
+ color:var(--lesson-orange);font-size:12px;font-weight:800;
+}
+#lesson .lesson-grade[data-grade="1"]{color:#7de3a5}
+#lesson .lesson-grade[data-grade="2"]{color:#8ed2ff}
+/* Seen from outside, the card would cover the car and the lanes behind it. */
+body.outside:not(.touch) #lesson{top:calc(var(--hud-bottom,2.5vh) + 54px);bottom:auto;left:50%}
+body.outside:not(.touch) #lesson .lesson-grade{top:calc(100% + 6px);bottom:auto}
+body.touch.lessoning #guide{display:none!important}
+body.touch #lesson{
+ top:calc(var(--t) + 47px);bottom:auto;left:var(--l);transform:none;width:min(330px,38vw);
+ max-height:calc(100dvh - var(--t) - 53px - var(--b) - var(--edge));
+ grid-template-columns:37px minmax(0,1fr);gap:7px;padding:5px 8px;border-radius:9px;font-size:11px;
+}
+body.touch #lesson .lesson-copy{min-height:0;overflow:hidden;gap:2px;line-height:1.2}
+body.touch #lesson .lesson-en{display:none}
+body.touch #lesson .lesson-key{width:32px;height:32px}
+body.touch #lesson kbd{font-size:10px;max-width:26px}
+body.touch #lesson .lesson-wheel{width:17px;height:17px}
+body.touch #lesson .lesson-distance{font-size:9px}
+body.touch #lesson .lesson-words{font-size:14px;line-height:1.18}
+body.touch #lesson .lesson-next,body.touch #lesson .lesson-tip,body.touch #lesson .lesson-status{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.touch #lesson .lesson-steer{height:5px;margin:4px 7px 3px}
+body.touch #lesson .lesson-steer i{height:8px;width:13px}
+body.touch #lesson .lesson-steer b,body.touch #lesson .lesson-steer::before{height:10px}
+body.touch #lesson .lesson-grade{left:auto;right:5px;bottom:calc(100% - 7px);transform:none;padding:1px 5px;font-size:9px;line-height:1.15}
