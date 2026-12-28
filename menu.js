@@ -105,6 +105,8 @@ export const MENU_EN = {
   '逐步提示、影子车和车轮路线，用于单项和全场练习':
     'Step-by-step prompts, a shadow car and wheel lanes, in single drills and the full course',
   '车轮轨迹': 'Wheel paths',
+  '方向盘滑块': 'Steering slider',
+  '科目二中左右拖动转向，松开自动回正': 'Drag it sideways to steer in Subject 2. It centers when you let go',
   '按现在的方向，画出四个车轮将要走的路线，科目三也可用':
     'Shows where the four wheels will roll as they are steered now, in the road test too',
   '关闭': 'Off',
@@ -1403,6 +1405,7 @@ export function createMenu(o = {}) {
       alerts: raw.alerts === undefined ? true : Boolean(raw.alerts),
       teach: Boolean(raw.teach),
       trails: Boolean(raw.trails),
+      slider: raw.slider === undefined ? true : Boolean(raw.slider),
     };
   }
 
@@ -2493,6 +2496,7 @@ export function createMenu(o = {}) {
     scroll.append(el('div', 'km-sec', tr('教学')));
     scroll.append(buildSwitchRow('教学模式', '逐步提示、影子车和车轮路线，用于单项和全场练习', 'teach'));
     scroll.append(buildSwitchRow('车轮轨迹', '按现在的方向，画出四个车轮将要走的路线，科目三也可用', 'trails'));
+    scroll.append(buildSwitchRow('方向盘滑块', '科目二中左右拖动转向，松开自动回正', 'slider'));
 
     // Section: Prominent scoring alerts (Kemu2 / Kemu3)
     scroll.append(el('div', 'km-sec', tr('考试提示')));

@@ -1,0 +1,43 @@
+#steerArc{
+ display:none;box-sizing:border-box;width:min(27.5vw,49vh);height:auto;aspect-ratio:352/140;overflow:visible;pointer-events:auto;
+ touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;filter:drop-shadow(0 8px 18px #0000006b);
+ --arc:var(--hud-cream,#f4ede0);
+}
+body.arc #steerArc{display:block}
+body.minimal:not(.touch) #steerArc{display:none}
+#steerArc.on{cursor:grabbing;--arc:var(--hud-orange,#ff5517)}
+#steerArc.ok{--arc:#4fdc8f}
+#steerArc text{fill:var(--hud-cream,#f4ede0);text-anchor:middle;font-family:var(--hud-font,"Bahnschrift","Microsoft YaHei UI",sans-serif);font-variant-numeric:tabular-nums}
+#steerArc .a-panel{fill:rgba(16,17,19,.88);stroke:rgba(244,237,224,.18)}
+#steerArc.on .a-panel{stroke:rgba(255,85,23,.6)}
+#steerArc .a-groove{fill:none;stroke:rgba(244,237,224,.15);stroke-width:9;stroke-linecap:round}
+#steerArc .a-fill{fill:none;stroke:var(--hud-orange,#ff5517);stroke-width:9}
+#steerArc.ok .a-fill{stroke:#4fdc8f}
+#steerArc .a-scale path{stroke:rgba(244,237,224,.3)}
+#steerArc .a-scale .big{stroke:var(--hud-cream,#f4ede0);stroke-width:1.5}
+#steerArc .a-scale text{font-size:10px;font-weight:600;fill:#a59e93}
+#steerArc .a-back{fill:#1b1d21}
+#steerArc .a-wheel{fill:none;stroke:var(--hud-cream,#f4ede0);stroke-width:8.6}
+#steerArc.on .a-wheel{stroke:#fff}
+#steerArc.ok .a-wheel{stroke:#4fdc8f}
+#steerArc .a-wheel path{stroke-width:7.3}
+#steerArc .a-hub{fill:#f4ede0;stroke:none}
+#steerArc.ok .a-hub{fill:#4fdc8f}
+#steerArc .a-wheel .a-mark{stroke:var(--hud-orange,#ff5517);stroke-width:10.1}
+#steerArc .a-angle{font-size:23px;font-weight:700}
+#steerArc .a-note{font-size:11.5px;font-weight:600;fill:#a59e93}
+#steerArc .a-goal{font-size:13px;fill:var(--hud-cream,#f4ede0)}
+#steerArc.ok .a-angle,#steerArc.ok .a-goal{fill:#4fdc8f;font-weight:700}
+#steerArc .a-knob{fill:var(--arc);stroke:#101113;stroke-width:3}
+#steerArc .a-flag{fill:#101113;stroke:var(--hud-cream,#f4ede0);stroke-width:1.8;stroke-linejoin:round}
+#steerArc.ok .a-flag{fill:#4fdc8f;stroke:#4fdc8f}
+/* The arc carries the mark of the lesson, so the card does not repeat it. */
+body.arc:not(.minimal) #lesson .lesson-steer,body.touch.arc #lesson .lesson-steer{display:none}
+body.touch.arc .t-steer{display:none}
+body.touch.arc .t-right{width:clamp(206px,calc(56vw - 95px),360px)}
+body.touch.arc .t-acts{margin-bottom:8px}
+/* The icons of the phone buttons are small line drawings; this is not one of them. */
+body.touch:not(.arc) #touch #steerArc{display:none}
+body.touch #touch #steerArc{width:100%;height:auto;filter:none;fill:none;stroke:none;stroke-linecap:butt}
+/* Between the task on the left and the arc on the right */
+@media(max-width:1420px){body.arc:not(.touch):not(.outside):not(.minimal) #lesson{left:calc(var(--hud-edge,1.55vw) + min(366px,31vw) + 8px);right:calc(var(--hud-edge,1.55vw) + min(27.5vw,49vh) + 8px);width:auto;transform:none}}

@@ -51,7 +51,7 @@ const PIXEL='Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML
   assert.equal(await d.get(()=>kemu.gear),'1','clutch and gear together')
   if(await d.get(()=>document.querySelector('#touch [data-id=park]').classList.contains('active')))await d.tap('#touch [data-id=park]')
   // Throttle and steering are analog, and work while the clutch is held.
-  await d.down(2,'[data-pedal=gas]',.5,.6);await d.down(3,'.t-steer');await d.move(3,'.t-steer',.72,.5);await d.wait(200)
+  await d.down(2,'[data-pedal=gas]',.5,.6);await d.down(3,'#steerArc');await d.move(3,'#steerArc',.72,.5);await d.wait(200)
   const v=await d.get(()=>({wheel:kemu.state.wheel,pedals:[...document.querySelectorAll('.t-pedal')].map(p=>+p.style.getPropertyValue('--v'))}))
   assert(v.wheel<-.1&&v.wheel>-.95,'analog steering '+v.wheel);assert(v.pedals[2]>.2&&v.pedals[2]<.8&&v.pedals[0]>.9,'analog pedals '+v.pedals)
   for(let y=.1;y<1;y+=.07)await d.move(1,'[data-pedal=clutch]',.5,y)
@@ -59,7 +59,7 @@ const PIXEL='Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML
   const kmh=await d.get(()=>kemu.state.v*3.6);assert(kmh>1,'pulls away '+kmh)
   await d.tap('#touch [data-id=left]');await d.wait(200)
   assert(await d.get(()=>document.querySelector('#touch [data-id=left]').classList.contains('active')),'indicator while both thumbs are busy')
-  await d.up(3);await d.wait(200);assert(Math.abs(await d.get(()=>kemu.state.wheel))<.01,'centers when released')
+  await d.up(3);await d.wait(1100);assert(Math.abs(await d.get(()=>kemu.state.wheel))<.01,'centers when released')
   await d.up(2)
   // Swiping the view turns the head; the center button brings it back.
   assert(!await d.visible('center'));await d.down(4,[420,120]);for(let x=400;x>280;x-=20)await d.move(4,[x,120]);await d.up(4);await d.wait(100)
@@ -134,7 +134,8 @@ const PIXEL='Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML
      return bad
     },[w,lang,biome]))
     out.push(...await d.get(([w,h,l,k])=>{
-     const e=[...document.querySelectorAll('#touch button,.t-pedal,.t-steer,#guide,#map')].filter(e=>e.offsetWidth||e.id==='map'&&getComputedStyle(e).display!=='none')
+     const sliders=['.t-steer','#steerArc'].filter(s=>document.querySelector(s).getBoundingClientRect().width).join();if(sliders!==(k==='yard'?'#steerArc':'.t-steer'))return [[w,h,l,k,sliders]]
+     const e=[...document.querySelectorAll('#touch button,.t-pedal,.t-steer,#steerArc,#guide,#map')].filter(e=>e.offsetWidth||e.id==='steerArc'&&e.getBoundingClientRect().width||e.id==='map'&&getComputedStyle(e).display!=='none')
       .map(e=>[e.dataset.id||e.dataset.pedal||e.id||e.className||e.textContent,e.getBoundingClientRect()]),bad=[]
      e.forEach(([n,a],i)=>{
       if(a.left<0||a.top<0||a.right>w||a.bottom>h)bad.push([w,h,l,k,n,'off screen'])

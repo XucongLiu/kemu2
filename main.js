@@ -6,6 +6,7 @@ import {acoustics} from './audio.js'
 import {music} from './music.js'
 import {surfaces} from './surface.js'
 import {steeringFeel} from './feedback.js'
+import {steerArc} from './steer-arc.js'
 import {route,layouts,approach,nav} from './layout.js'
 import {wheelControls} from './wheel-controls.js'
 import {chassis,dynamics} from './dynamics.js'
@@ -330,7 +331,7 @@ let musicVolume=read('music',40),voiceVolume=read('voice',80)
 const HOLD=3.7,JUMP=5 // seconds from the start line to green, and the penalty for leaving early
 const codriver=coDriver({text:(zh,en)=>textFor(zh,en),english:()=>lang==='en',context:()=>audio.context})
 const roadAtmosphere={cloud:.22,fog:new T.Color(0xffe6c6),density:.0048,sun:new T.Color(0xffdfad),sunI:2.45,amb:1.04}
-let alerts=read('alerts',true),teach=read('teach',false),trails=read('trails',false)
+let alerts=read('alerts',true),teach=read('teach',false),trails=read('trails',false),slider=read('slider',true)
 const activeNight=()=>rally?(lap.night??BIOMES[biome].night):onRoad?false:night
 let season=read('season',0),night=read('night',false)
 function climate(){
@@ -356,7 +357,7 @@ $('volume').oninput()
 $('clearRubber').onclick=()=>{ground.clear();rendered=''}
 function pause(){
  force.off()
- paused=!paused;keys.clear();ui?.release()
+ paused=!paused;keys.clear();ui?.release();arc?.release()
  $('toast').textContent=paused?tr('已暂停 · Esc 或选项键继续'):''
 }
 function wheelAction(k){
@@ -753,7 +754,7 @@ function step(dt){
  const s=state
  if(rally)return rallyStep(dt)
  if(onRoad&&(done||!['start','drive','exit'].includes(exam3.c.phase)))return roadTick(dt)
- const stalled=dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,steer,pad:pad||touch,park,engine,height,road:onRoad})
+ const stalled=dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,steer,pad:pad||touch||arc.active,park,engine,height,road:onRoad})
  if(stalled){engine=false;warn(tr('发动机熄火，踩离合按 I 点火'));penalty('熄火',10)}
  if(onRoad)return roadTick(dt)
  if(abs(s.x)>(full?51:29)||s.z< (full?-45:-42)||s.z>(full?21:18)){park=true;warn(tr('已离开训练区域，请按 R 重练'))}
@@ -1169,12 +1170,13 @@ let menuScene=false
 const menu=createMenu({tr,getLang:()=>lang,setLang,start:play,
  items:l=>names.slice(0,l==='C1'?5:4),
  best:(i=biome)=>{const b=read(bestKey(i),null);return b==null?null:clock(b)},
- getSettings:()=>({alerts,teach,trails,spring:suspension.hz,damping:suspension.zeta,volume:+$('volume').value,music:musicVolume,voice:voiceVolume,season,night}),
+ getSettings:()=>({alerts,teach,trails,slider,spring:suspension.hz,damping:suspension.zeta,volume:+$('volume').value,music:musicVolume,voice:voiceVolume,season,night}),
  medals:(i=biome)=>({won:medalOf(BIOMES[i],read(bestKey(i),null)),goals:goals(BIOMES[i]).map(g=>({id:g.id,name:medalName(g.id),time:clock(g.time)}))}),
  setSettings(p){
   if(p.alerts!=null){alerts=!!p.alerts;save('alerts',alerts);$('deductions').classList.toggle('small',!alerts)}
   if(p.teach!=null&&p.teach!==teach)setTeach(!!p.teach)
   if(p.trails!=null&&p.trails!==trails)setTrails(!!p.trails)
+  if(p.slider!=null){slider=!!p.slider;save('slider',slider)}
   if(p.spring!=null||p.damping!=null){setSuspension(p.spring??suspension.hz,p.damping??suspension.zeta);save('suspension',{hz:suspension.hz,zeta:suspension.zeta})}
   if(p.volume!=null){$('volume').value=p.volume;$('volume').oninput()}
   if(p.music!=null){musicVolume=p.music;save('music',musicVolume)}
@@ -1216,7 +1218,7 @@ function toMenu(){
 }
 if(params.has('menu')||!navigator.webdriver&&![...params.keys()].some(k=>!['framed','mobile','desktop'].includes(k))){toMenu();menu.showTitle()}
 // Test hook (also used to record the trailer).
-window.kemu={play,hud,pilot(){piloted=true;autopilot();return {}},get codriver(){return codriver},get ghost(){return ghost},get music(){return [tunes.track,tunes.level]},chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},aimOf(id){const t=kit.aimOf(id);return {dx:look-t.look,dy:tilt-t.tilt}},get score(){return score},get lesson(){return lesson&&tutor.current()},get phase(){return phase},get item(){return item},get done(){return done},get manual(){return manual},get signal(){return signal},get park(){return park},get faults(){return Array.from($('log').children,p=>p.dataset.msg)},setTeach,setTrails,get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
+window.kemu={play,hud,get arc(){return arc},pilot(){piloted=true;autopilot();return {}},get codriver(){return codriver},get ghost(){return ghost},get music(){return [tunes.track,tunes.level]},chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},aimOf(id){const t=kit.aimOf(id);return {dx:look-t.look,dy:tilt-t.tilt}},get score(){return score},get lesson(){return lesson&&tutor.current()},get phase(){return phase},get item(){return item},get done(){return done},get manual(){return manual},get signal(){return signal},get park(){return park},get faults(){return Array.from($('log').children,p=>p.dataset.msg)},setTeach,setTrails,get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
  get mode(){return mode},set mode(v){mode=v;cine=null},set night(v){if(rally)lap.night=v;else night=v;climate()},reset,checkpoint,
  // Put the car on the stage at distance s, already moving at v m/s.
  place(s,v=0){
@@ -1282,6 +1284,9 @@ function tireSlip(){
  return clamp(max(turn,emergency),0,1)
 }
 let script=null,piloted=false
+// The steering slider of the yard. Phones keep their plain one for the road test and the rally stages.
+const arc=steerArc({text:textFor,touch,fine:()=>!manual})
+if(touch)document.querySelector('.t-right').append(arc.el);else $('actions').prepend(arc.el)
 function frame(t){
  // 60 fps is plenty on a phone; 120 Hz screens would only drain the battery.
  if(touch&&t-last<14){requestAnimationFrame(frame);return}
@@ -1292,6 +1297,11 @@ function frame(t){
 }
 function advance(dt,t,draw=true){
  inputs(dt)
+ const sliding=slider&&!onRoad&&!rally&&!menuScene
+ document.body.classList.toggle('arc',sliding)
+ if(!sliding||dialog.open)arc.release()
+ if(!paused&&!dialog.open)arc.step(dt,state.wheel,abs(steer)>.03)
+ if(arc.active&&!block)steer=arc.wheel
  if(script){const o=script(state)||{};if(o.gas!=null)gas=o.gas;if(o.brake!=null)brake=o.brake;if(o.steer!=null)steer=o.steer}
  const active=!dialog.open&&!block&&!paused,delta=dt
  force.tick(t,pad,conf,src.selectedIndex,state.v,brake,gear,block,paused,dialog)
@@ -1309,6 +1319,7 @@ function advance(dt,t,draw=true){
  }
  if(rally)rallyWeather(stageWorld.atmosphere(lap.s),activeNight(),state.x,height(state.z),state.z)
  hud();teachHud(delta)
+ if(sliding)arc.draw(lesson&&!done?tutor.current()?.want:null)
  if(touch&&!menu.isOpen())touchHud()
  document.body.classList.toggle('menuopen',menu.isOpen())
  if(menuScene&&!reducedMotion.matches){orbit+=delta*.068;orbitY=1.52+.22*sin(orbit*2.4)}
