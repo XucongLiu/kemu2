@@ -72,7 +72,7 @@ const makeJudge=Function('config','layouts','route',`
   }}
  function dynamicsStep(dt,control){
   return config.dynamics(state,dt,{wb,maxSteer,rear,manual,gear,gas:control.gas,brake,clutch,
-   steer:control.steer,pad:config.analog,park,engine,height})
+   steer:control.steer,pad:config.analog,park,engine,height,creep:config.creep})
  }
 `)
 const holdWords={
@@ -126,12 +126,12 @@ const at=(x,step)=>max(-step,min(step,x))
 const verbose=process.argv.includes('--verbose')
 const filter=process.argv.find(arg=>arg.startsWith('--only='))?.slice(7)
 const timing={first:0,rest:0,plans:0}
-function run(item,full,manual,{literal,analog,react,brisk,owner}){
+function run(item,full,manual,{literal,analog,react,brisk,owner,creep}){
  const start=full&&item===1?[-13,-1.3,-PI/2]:entry[item]
  const frame=layouts[item],mirrored=full&&frame.det<0
  const v=full&&item===1?(owner?.6:1.10):0
  const state={...full?frame.world(...start):{x:start[0],z:start[1],a:start[2]},v,k:0,wheel:0,c:manual&&!v?1:0,chassis:chassis()}
- const game=makeJudge({item,state,full,manual,analog,dynamics},layouts,route)
+ const game=makeJudge({item,state,full,manual,analog,dynamics,creep},layouts,route)
  const lesson=lessons({wb,maxSteer,front,rear,half}),memory=owner?{turn_t:1.9}:{}
  lesson.begin({item,full,manual,mirrored,memory})
  let q,path,leg=0,room=Infinity,seen='',acted='',due=0,goal=0,steer=0,braking=false,nextTick=0
@@ -219,10 +219,10 @@ function run(item,full,manual,{literal,analog,react,brisk,owner}){
 }
 const students=[]
 for(const literal of [false,true])for(const analog of [false,true])for(const react of [.1,.25,.6])students.push({literal,analog,react})
-students.push({literal:true,analog:false,react:.25,brisk:true},{literal:true,analog:false,react:.9,owner:true})
+students.push({literal:true,analog:false,react:.25,brisk:true},{literal:true,analog:false,react:.9,owner:true},{literal:true,analog:true,react:.25,creep:2/3.6})
 let pass=0,failed=0
 for(const full of [false,true])for(const manual of [false,true])for(let item=0;item<(manual?5:4);item++)for(const s of students){
- const name=[names[item],full?'full':'practice',manual?'C1':'C2',s.literal?'words':'want',s.analog?'analog':'keys',s.owner?'owner':s.brisk?'brisk':s.react].join(' ')
+ const name=[names[item],full?'full':'practice',manual?'C1':'C2',s.literal?'words':'want',s.analog?'analog':'keys',s.owner?'owner':s.creep?'slow creep':s.brisk?'brisk':s.react].join(' ')
  if(filter&&!name.includes(filter))continue
  try{
   const {ok,score,room,faults}=run(item,full,manual,s)

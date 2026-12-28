@@ -1,0 +1,42 @@
+/* The practice yard on a computer: the task and every lost point high in the middle of the view,
+   and the creep speed where the task used to be, low enough to leave the left door mirror free. */
+#creep{display:none}
+body.yard #creep{
+ position:absolute;left:var(--hud-edge,1.55vw);bottom:calc(var(--hud-bottom,2.5vh) + 64px);z-index:5;box-sizing:border-box;
+ width:min(366px,31vw);display:flex;align-items:center;gap:10px;padding:6px 12px 6px 14px;cursor:default;
+ color:var(--hud-cream,#f4ede0);background:rgba(16,17,19,.86);border:1px solid var(--hud-border,#f4ede02e);
+ border-left:3px solid var(--hud-orange,#ff5517);border-radius:var(--hud-radius,4px);
+ font:600 13px/1.2 var(--hud-font,"Bahnschrift","Microsoft YaHei UI",sans-serif);white-space:nowrap;
+}
+#creep input{
+ flex:1;min-width:60px;height:20px;margin:0;cursor:grab;appearance:none;-webkit-appearance:none;background:none;outline:none;
+}
+#creep input:active{cursor:grabbing}
+#creep input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--hud-orange,#ff5517) var(--at,50%),rgba(244,237,224,.22) var(--at,50%))}
+#creep input::-moz-range-track{height:6px;border-radius:3px;background:rgba(244,237,224,.22)}
+#creep input::-moz-range-progress{height:6px;border-radius:3px;background:var(--hud-orange,#ff5517)}
+#creep input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--hud-cream,#f4ede0);border:3px solid #101113;box-shadow:0 0 0 1px var(--hud-orange,#ff5517)}
+#creep input::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--hud-cream,#f4ede0);border:3px solid #101113}
+#creep b{min-width:62px;text-align:right;font-variant-numeric:tabular-nums}
+body.menuopen #creep,body.minimal #creep{display:none}
+
+body.yard #guide{
+ left:50%;right:auto;bottom:auto;top:calc(var(--under-mirror,96px) + 9px);transform:translateX(-50%);
+ width:max-content;min-width:min(320px,40vw);max-width:min(560px,44vw);max-height:none;padding:9px 18px 10px 20px;
+}
+/* Outside there is no centre mirror: up under the header. */
+body.yard.outside #guide{top:calc(var(--hud-top,2.4vh) + 58px)}
+body.yard #task{font-size:clamp(15px,1.35vw,20px);line-height:1.3}
+body.yard #status{font-size:13px}
+body.yard #result{font-size:15px}
+body.yard #log{display:block;font-size:15px;line-height:1.4;max-height:4.3em}
+body.yard #log:empty{display:none}
+body.yard #guide.hit{animation:lost 1.5s ease-out}
+@keyframes lost{0%,45%{border-color:#ff5517;box-shadow:0 0 0 2px #ff5517,0 0 34px #ff551799}}
+body.yard #deductions,body.yard #deductions.small{left:50%;right:auto;bottom:auto;transform:translateX(-50%)}
+body.yard #deductions.small div{font-size:16px;border-left-width:5px}
+/* With a lesson running outside, the task and the lesson stand side by side. */
+body.yard.outside.lessoning #guide{left:auto;right:calc(50% + 5px);transform:none;max-width:calc(48vw - 12px)}
+body.yard.outside #lesson{left:calc(50% + 5px);right:auto;transform:none;width:min(460px,calc(47vw - 250px));top:calc(var(--hud-top,2.4vh) + 58px)}
+@media(max-width:820px){body.yard.outside #guide,body.yard.outside #lesson{top:calc(var(--hud-top,2.4vh) + 88px)}}
+@media(prefers-reduced-motion:reduce){body.yard #guide.hit{animation:none}}

@@ -79,9 +79,9 @@ function ribbon(points,segments,bands){
  points.setIndex(indices)
 }
 
-export function lessonView({scene,tex,car,outside,height,shape,ghostCar}){
+export function lessonView({scene,tex,car,outside,doors,height,shape,ghostCar}){
  const {wb,front,rear,half,trackF,trackR,radius}=shape
- const card=cardView(),body=ghostCar({scene,car,parts:[outside]})
+ const card=cardView(),body=ghostCar({scene,car,parts:[outside,doors]})
  const group=()=>{const g=new T.Group();g.visible=false;scene.add(g);return g}
  const lanes=group(),shadow=group(),preview=group(),cut={value:0}
  const bodyPose={x:0,z:0,a:0,over:false}

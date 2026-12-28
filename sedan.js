@@ -2,8 +2,9 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 const {cos,sin,PI,abs,round,min,max}=Math
+export const DOOR={x:.99,y:.9424,w:.25,h:.155,r:.012,z:-.46}
 export function sedan({scene,mesh,group,box,tex,reflection,glass,dir}){
- const car=group(),body=group(car),outside=group(body),cockpit=group(body),running=group(car),tires=[]
+ const car=group(),body=group(car),outside=group(body),cockpit=group(body),running=group(car),doors=group(body),heads=[],tires=[]
  const black=0x141820,ink=0x101419,chrome=new T.MeshStandardMaterial({color:0xc2c9d0,metalness:.8,roughness:.27}),trim=0x21242e
  glass.envMap=reflection;glass.envMapIntensity=1.28;glass.metalness=.65;glass.roughness=.14
  const enamel=new T.MeshPhysicalMaterial({color:0xd8d6d4,metalness:.24,roughness:.33,clearcoat:.56,envMap:reflection,envMapIntensity:.87})
@@ -92,9 +93,14 @@ export function sedan({scene,mesh,group,box,tex,reflection,glass,dir}){
   strip(outside,enamel,[[s*.742,.942,1.05],[s*.762,.948,1.58],[s*.717,1.36,.719],[s*.72,1.36,.881]])
   tube(outside,chrome,[[s*.789,.903,-1.115],[s*.766,.924,.17],[s*.776,.986,1.42]],.013)
   strip(outside,black,[[s*.77,.921,-.022],[s*.77,.926,.096],[s*.714,1.409,.068],[s*.718,1.41,.173]])
-  roundBox(outside,black,s*.875,1.01,-.756,.24,.055,.116)
-  roundBox(outside,enamel,s*.964,1.06,-.787,.206,.139,.166,.051)
-  roundBox(outside,glass,s*.964,1.06,-.697,.195,.112,.014)
+  // Door mirrors, seen from the seat as well. The straight lower edge is the driver's sight line: at the
+  // default seat it meets the ground 2.1 m ahead of the middle of the car, where the control line lies
+  // when full lock has to go on for the bay (tests/mirror-check.cjs).
+  roundBox(doors,black,s*.862,.9,-.535,.07,.036,.075,.012)
+  // The far one is turned towards the seat; the near one stays square to the car, like the painted line.
+  const head=heads[s<0?0:1]=group(doors);head.position.set(s*DOOR.x,DOOR.y,DOOR.z);head.rotation.y=s<0?0:-.35
+  roundBox(head,enamel,0,0,-.076,DOOR.w,DOOR.h,.102,.04,4)
+  roundBox(head,black,0,0,-.013,DOOR.w,DOOR.h,.026,DOOR.r,3)
   roundBox(outside,black,s*.61,.743,2.213,.423,.177,.083)
   roundBox(outside,red,s*.61,.745,2.221,.412,.153,.083)
   for(let j=0;j<3;j++)box(outside,red,s*.608,.779+.014*j,2.265,.37,.006,.003)
@@ -179,7 +185,7 @@ export function sedan({scene,mesh,group,box,tex,reflection,glass,dir}){
   pillar.rotation.set(.791,0,s*.138)
   const lining=roundBox(cockpit,0x151822,s*.804,1.247,-.893,.024,1.16,.145,.011)
   lining.rotation.copy(pillar.rotation)
-  roundBox(cockpit,leather,s*.841,.634,.01,.129,.582,1.95,.05)
+  roundBox(cockpit,leather,s*.8145,.612,.01,.075,.53,1.95,.035)
   roundBox(cockpit,satin,s*.777,.807,0,.009,.021,1.52)
   roundBox(cockpit,black,s*.782,.727,-.335,.046,.078,.426)
   roundBox(cockpit,satin,s*.767,.732,-.316,.052,.025,.184)
@@ -289,7 +295,7 @@ export function sedan({scene,mesh,group,box,tex,reflection,glass,dir}){
  mesh(steering,new T.CircleGeometry(.032,40),new T.MeshBasicMaterial({map:insignia}),0,.002,.055)
  roundBox(steering,0xbe874b,0,.181,0,.009,.04,.038,.004)
  // Join static pieces by material. Moving wheels, needles and steering stay independent.
- for(let root of [cockpit,outside,steering,...tires.map(t=>t.children[0])]){
+ for(let root of [cockpit,outside,doors,steering,...tires.map(t=>t.children[0])]){
   for(let mat of new Set(root.children.filter(o=>o.isMesh).map(o=>o.material))){
    const list=root.children.filter(o=>o.material===mat)
    if(list.length<2||mat.map)continue
@@ -299,7 +305,7 @@ export function sedan({scene,mesh,group,box,tex,reflection,glass,dir}){
    for(let m of list)root.remove(m)
   }
  }
- for(let m of outside.children)m.receiveShadow=true
+ for(let m of [...outside.children,...heads.flatMap(h=>h.children)])m.receiveShadow=true
  const halo=tex(128,128,c=>{
   const g=c.createRadialGradient(64,64,0,64,64,64)
   for(const [t,col] of [[0,'#ffffffff'],[.16,'#ffffffaa'],[.46,'#ffffff21'],[1,'#ffffff00']])g.addColorStop(t,col)
@@ -337,5 +343,5 @@ export function sedan({scene,mesh,group,box,tex,reflection,glass,dir}){
   red.emissive.set(brake?0xff2411:head?0xab0703:0x510908);reverse.emissive.set(gear==='R'?0xfff6d5:0)
   for(let i=0;i<2;i++)amber[i].emissive.set((hazard||signal===(i?-1:1))&&on?0xffa01f:0)
  }
- return {car,body,outside,cockpit,tires,steering,needles,running,lights,instrument}
+ return {car,body,outside,doors,heads,cockpit,tires,steering,needles,running,lights,instrument}
 }

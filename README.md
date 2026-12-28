@@ -23,6 +23,9 @@ A browser driving simulator built with three.js. It runs entirely offline from `
 - Main menu with 科目二, 科目三, Rally, Beginner tutorial and Settings, a pause menu, and a Chinese / English switch on the menu page.
 - Teaching mode for 科目二, in single drills and the full course: a prompt says what to do now and shows the key for it, the next step counts down in metres, a see-through car drives the right line ahead of you, and coloured lanes on the ground show where the front and rear wheels should roll. The plan is made again from where the car really is. It is off in the mock exam.
 - Steering slider in the 科目二 yard: drag a handle along an arc and the wheel turns with it, −540° to +540°, with the angle in figures. It holds any angle for the S-curve and centers when released. Shift makes the drag four times finer (C2; in C1 Shift is the clutch) and each notch of the mouse wheel adds 5°. In teaching mode a mark shows the angle to reach. It can be switched off in Settings.
+- Real door mirrors in the 科目二 yard (computer): housings on the doors with a live picture. For the reverse bay, creep back and turn to full lock when the lower edge of the left mirror meets the white control line. This holds at the default seat position; moving the seat moves the point, as in a real car. Z / X look left and right.
+- Creep-speed slider in the yard (computer, bottom left): the speed the car rolls at in gear with the clutch up and no gas, 1–6 km/h, 4.6 by default. For the bay 1.5–2.5 km/h works well. Double-click to reset.
+- The current task and every lost point are shown high in the middle of the view in the yard.
 - Wheel paths: an option that draws where all four wheels will roll as they are steered now, in the yard and in the road test.
 - A ten-step beginner tutorial: camera, gears, moving off, steering, stopping, indicators, reversing and parking.
 - Adjustable suspension: spring stiffness (1.0–3.5 Hz) and damping (0.20–1.00), with Comfort, Standard, Sport and Track presets.
@@ -48,6 +51,7 @@ Open the same link. The page reads the browser's User-Agent and switches to phon
 |---|---|
 | W / S | Throttle / brake |
 | A / D | Steer (or drag the steering slider in 科目二) |
+| Z / X | Look at the left / right door mirror |
 | Space | Handbrake (held on the rally stage) |
 | 1–4 (C2 auto) | P / R / N / D |
 | C | Camera: cabin → chase → orbit → top-down |
@@ -83,6 +87,7 @@ node tests/rally-check.cjs   # eight complete simulated laps
 node tests/lesson-check.mjs  # simulated learners follow every lesson, judged by the game's own rules
 node tests/lesson-page.cjs   # the same in the real page, including the full course
 node tests/steer-arc.cjs     # the steering slider, driven with a real mouse
+node tests/mirror-check.cjs  # parks by the edge of the door mirror; creep speeds; the panel's place
 node tests/road-judge.mjs   # C1/C2 route and violation cases
 node tests/road-check.cjs
 node tests/controls-check.cjs
@@ -120,6 +125,9 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 - 手机模式：手机或平板打开同一网址自动进入。挡位在上方，左下是可控深浅的踏板（C1 离合、刹车、油门；C2 刹车、油门），右下滑动方向盘，滑动画面转头。`?mobile` / `?desktop` 可强制切换。
 - 科目二教学模式：单项练习和全场连练可用。大字提示现在该做什么和对应按键，下一步按米数倒计时；半透明影子车在前面示范，地面彩色车道标出前后轮应走的路线，并按车辆实际位置随时重新规划。模拟考试中不显示。
 - 科目二方向盘滑块：沿弧线左右拖动，方向盘同步转动，范围 −540° 到 +540°，并显示角度。可停在任意角度过 S 弯，松开自动回正。按住 Shift 拖动更精细（仅 C2，C1 中 Shift 是离合），拖动时滚轮每格 5°。教学模式下用标记指出目标角度。可在设置中关闭。
+- 科目二真实车门后视镜（电脑版）：左右车门外装有实体后视镜，镜面实时成像。倒车入库时，左后视镜下沿与白色控制线对齐，即可打满方向。对应默认座椅位置，调整座椅后对齐点会变，和真车一样。按 Z / X 看左镜 / 右镜。
+- 科目二怠速车速滑块（电脑版，左下角）：设定挂挡后不踩油门、离合抬起时的车速，1–6 km/h，默认 4.6。倒车入库建议 1.5–2.5 km/h，双击恢复默认。
+- 科目二的当前任务和扣分原因显示在画面中间偏上。
 - 车轮轨迹：按现在的方向画出四个车轮将要走的路线，科目二和科目三都可用。
 - 新手教程十步：视角、挂挡、起步、转向、停车、转向灯、倒车、驻车。
 - 悬挂可调：弹簧刚度（1.0–3.5 Hz）与阻尼（0.20–1.00），预设舒适、标准、运动、赛道。
@@ -136,6 +144,7 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 |---|---|
 | W / S | 油门 / 制动 |
 | A / D | 转向（科目二也可拖动方向盘滑块） |
+| Z / X | 看左 / 右车门后视镜 |
 | 空格 | 手刹（拉力赛段为按住生效） |
 | 1–4（C2 自动挡） | P / R / N / D |
 | C | 切换视角：驾驶室 → 追车 → 环绕 → 俯视 |

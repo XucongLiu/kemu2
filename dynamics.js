@@ -6,7 +6,9 @@ export function chassis(){
  return {springs:[-1,1].flatMap(side=>[-1.354,1.25].map(z=>({z,x:side*(z<0?.73:.75),travel:0,velocity:0,spin:0,ground:0}))),
   roll:0,pitch:0,lift:0,accel:0,lateral:0,yawRate:0,rpm:820,gas:0,brake:0}
 }
-export function dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,steer,pad,park,engine,height,road=false}){
+// The speed (m/s) an automatic, or first gear, settles at with no gas on level ground.
+export const CREEP=1.267
+export function dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,steer,pad,park,engine,height,road=false,creep:walk=CREEP}){
  const m=s.chassis,oldV=s.v,turning=abs(steer)>.01
  // A physical wheel reports absolute position. Keys turn at a finite hand speed.
  const sensitivity=road?1/(1+.012*s.v*s.v):1
@@ -30,7 +32,8 @@ export function dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,ste
  m.gas+=(gas-m.gas)*(1-Math.exp(-dt*11))
  m.brake+=(brake-m.brake)*(1-Math.exp(-dt*20))
  const drive=m.gas*(.45+.55*m.gas),wheelSpeed=dir*s.v
- const creep=clip((1.36/(manual?ratio:1)-wheelSpeed)*1.54,1.45)
+ // The idle pull is the same for every creep speed, so a slow one still climbs the ramp.
+ const idle=walk/(1-(.125+.012*walk*walk)/2.094),creep=clip((idle/(manual?ratio:1)-wheelSpeed)*2.094/idle,1.45)
  const torque=drive*3.26+max(-.41,creep)*(1-drive)
  const resistance=.125+(road?.0015:.012)*s.v*s.v+(park||gear==='P'?13:m.brake*8.15)
  const longitudinal=engine?dir*coupled*ratio*torque:0
@@ -80,5 +83,5 @@ export function dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,ste
  }
  m.pitch=atan(m.pitch);m.roll=atan(m.roll)
  m.slope=slope
- return manual&&dir&&coupled>.93&&wheelSpeed<.29&&gas<.17&&engine
+ return manual&&dir&&coupled>.93&&wheelSpeed<.29*min(1,walk/CREEP)&&gas<.17&&engine
 }

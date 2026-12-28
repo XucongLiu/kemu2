@@ -7,9 +7,10 @@ import {music} from './music.js'
 import {surfaces} from './surface.js'
 import {steeringFeel} from './feedback.js'
 import {steerArc} from './steer-arc.js'
+import {creepSlider} from './creep.js'
 import {route,layouts,approach,nav} from './layout.js'
 import {wheelControls} from './wheel-controls.js'
-import {chassis,dynamics} from './dynamics.js'
+import {chassis,dynamics,CREEP} from './dynamics.js'
 import {rallyStage} from './rally.js'
 import {BIOMES,goals,medalOf} from './biomes.js'
 import {coDriver,beep} from './pace.js'
@@ -24,7 +25,7 @@ import {touch,TOUCH_EN,touchText} from './device.js'
 import {touchControls} from './touch.js'
 import * as T from 'three'
 import {valley} from './valley.js'
-import {sedan} from './sedan.js'
+import {sedan,DOOR} from './sedan.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 const $=id=>document.getElementById(id),{sin,cos,tan,atan,atan2,abs,min,max,sign,hypot,PI,round}=Math,V=T.Vector3,clamp=(x,l=-1,h=1)=>max(l,min(h,x)),rad=PI/180
 const canvas=document.querySelector('canvas'),renderer=new T.WebGLRenderer({canvas,antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(67,1,.025,240)
@@ -179,7 +180,7 @@ function buildItem(){
   list.forEach(m=>{m.geometry.dispose();field.remove(m)})
  }
 }
-const {car,body,outside,cockpit,tires,steering,needles,running,lights,instrument}=sedan({scene,mesh,group,box,tex,reflection,glass,dir})
+const {car,body,outside,doors,heads,cockpit,tires,steering,needles,running,lights,instrument}=sedan({scene,mesh,group,box,tex,reflection,glass,dir})
 const mirrorCamera=new T.PerspectiveCamera(),overlay=new T.Scene(),flat=new T.OrthographicCamera(-1,1,1,-1,0,2)
 const tile=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
  depthTest:false,depthWrite:false,transparent:true,
@@ -201,16 +202,38 @@ const tile=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
   #include <colorspace_fragment>
  }`
 }));overlay.add(tile)
+// The glass of the two door mirrors: the same picture, on the car itself.
+const doorGlass=[-1,1].map((s,i)=>{
+ const h=DOOR.h-.018,w=DOOR.w-.018,m=tile.material.clone()
+ m.depthTest=true;m.vertexShader='varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}'
+ m.uniforms.aspect.value=w/h;m.uniforms.side.value=s
+ const g=new T.Mesh(new T.PlaneGeometry(w,h),m);g.position.z=.0008;heads[i].add(g)
+ return g
+})
 const mirrors=[-1,0,1].map(s=>{
  const t=touch?new T.WebGLRenderTarget(s?288:320,s?160:94):new T.WebGLRenderTarget(s?448:512,s?248:150)
 
  return {s,t}
 })
+doorGlass.forEach((g,i)=>g.material.uniforms.feed.value=mirrors[i*2].t.texture)
 // Phones refresh one mirror per frame; stale counts the frames until all three are current.
-let mirrorTurn=0,stale=0
+let mirrorTurn=0,stale=0,underMirror=0
 const glassAt=[]
-const ghost=ghostCar({scene,car,parts:[outside,...tires]})
-const tutor=lessons({wb,maxSteer,front,rear,half}),coach=lessonView({scene,tex,car,outside,height:(z,x)=>height(z,x),shape:{wb,front,rear,half,trackF:.73,trackR:.75,radius:.302},ghostCar})
+const corner=new V()
+// Where the glass of a door mirror is on the screen, or nothing when a part of it is out of view.
+function doorAt(g,w,h){
+ let l=w,r=0,t=h,b=0
+ for(const x of [-.5,.5])for(const y of [-.5,.5]){
+  corner.set(x*g.geometry.parameters.width,y*g.geometry.parameters.height,0)
+  g.localToWorld(corner).project(cam)
+  if(corner.z>1||abs(corner.x)>1||abs(corner.y)>1)return null
+  const u=(corner.x+1)*w/2,v=(1-corner.y)*h/2
+  l=min(l,u);r=max(r,u);t=min(t,v);b=max(b,v)
+ }
+ return [l,t,r-l,b-t]
+}
+const ghost=ghostCar({scene,car,parts:[outside,doors,...tires]})
+const tutor=lessons({wb,maxSteer,front,rear,half}),coach=lessonView({scene,tex,car,outside,doors,height:(z,x)=>height(z,x),shape:{wb,front,rear,half,trackF:.73,trackR:.75,radius:.302},ghostCar})
 cam.layers.enable(1)
 const defaults=[119,0,69,23,22,23,22,0,5]
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem('k2'+k))??d}catch{return d}}
@@ -246,11 +269,13 @@ function render(){
   if(t.position.z<0)t.rotation.y=atan(wb*state.k/(1+t.position.x*state.k))
  })
  car.updateMatrixWorld();car.userData.project(state.a,height,state.x,state.z)
- cockpit.visible=mode===0;running.visible=outside.visible=!cockpit.visible;lights(gear,brake>.08||park,signal,now()%820<410,activeNight(),onRoad?exam3.c.lights:activeNight(),exam3?.c.beam,exam3?.c.hazard)
+ cockpit.visible=mode===0;doors.visible=true;doorGlass.forEach(g=>g.visible=!mode);running.visible=outside.visible=!cockpit.visible;lights(gear,brake>.08||park,signal,now()%820<410,activeNight(),onRoad?exam3.c.lights:activeNight(),exam3?.c.beam,exam3?.c.hazard)
  instrument(gear,(abs(state.v)*3.6).toFixed(1),signal,performance.now()%820<410,park)
  // A tall (phone) screen keeps the car and the road in view: wider lens, chase camera further back.
  const tall=h>w
- cam.near=mode?.32:.025;cam.far=rally?1500:onRoad?480:240;cam.aspect=w/h;cam.fov=mode===0?min(100,view[2]*(tall?1.35:1)):mode===1?(tall?62:43):mode===3?(tall?42:30):45
+ cam.near=mode?.32:.025;cam.far=rally?1500:onRoad?480:240;cam.aspect=w/h;cam.fov=mode===0?min(100,view[2]*(tall?1.35:1)) :mode===1?(tall?62:43):mode===3?(tall?42:30):45
+ // A narrow window widens the view until the left door mirror is in it.
+ if(!mode&&!touch&&!onRoad&&!rally&&!tall)cam.fov=min(100,2/rad*atan(tan(cam.fov*rad/2)*max(1,1.8*h/w)))
  if(menuScene&&w>h*1.12)cam.setViewOffset(w,h,-w*.205,h*.035,w,h)
  else if(cam.view?.enabled)cam.clearViewOffset()
  cam.updateProjectionMatrix();cam.up.set(0,1,0)
@@ -273,7 +298,9 @@ function render(){
  sky.position.copy(cam.position)
  renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);renderer.render(scene,cam)
  if(mode)return
- cockpit.visible=false;running.visible=outside.visible=true
+ // In the yard on a computer the mirrors on the doors do the work; a picture stands in for one that is out of view.
+ const onDoor=touch||onRoad||rally?[]:doorGlass.map(g=>doorAt(g,w,h))
+ cockpit.visible=doors.visible=false;running.visible=outside.visible=true
  mirrorTurn=(mirrorTurn+1)%3
  for(let {s,t} of mirrors){
   const i=s<0?3:s>0?5:7
@@ -281,10 +308,15 @@ function render(){
   body.getWorldQuaternion(mirrorCamera.quaternion).multiply(new T.Quaternion().setFromEuler(new T.Euler(-view[i+1]*rad,PI+(s||1)*view[i]*rad,0,'YXZ')))
   mirrorCamera.near=.085;mirrorCamera.aspect=t.width/t.height;mirrorCamera.fov=s?47:23;mirrorCamera.updateProjectionMatrix()
   if(!touch||mirrorTurn===s+1){renderer.setRenderTarget(t);renderer.render(scene,mirrorCamera);renderer.setRenderTarget(null)}
+  const real=s&&onDoor[s<0?0:1]
+  // With the head turned, the far side is not looked at; its own mirror is too small for the picture to go.
+  if(!touch&&!onRoad&&!rally&&s*(glance*1.14+look)>.5){glassAt[s+1]=null;continue}
+  if(real&&real[2]*real[3]>.016*w*h&&(focus!==s+2||glance)){glassAt[s+1]=real.map(round);continue}
   const width=round(min(w*(s?.208:.19),h*(s?.403:.37))*(focus===s+2?1.56:1)),hh=round(width/mirrorCamera.aspect)
   const edge=touch?ui.inset:{l:4,r:4,t:0,b:0}
   const x=s<0?10+edge.l:s>0?w-width-10-edge.r:round(w*(touch?.5:.517)-width/2),y=s?touch?round(clamp(h*.39,118,176)+edge.b+17):round(h*.342):h-hh-(touch?54+edge.t:w<1050?74:13)
   glassAt[s+1]=[x,h-y-hh,width,hh]
+  if(!s&&underMirror!==h-y){underMirror=h-y;document.body.style.setProperty('--under-mirror',underMirror+'px')}
   tile.material.uniforms.aspect.value=mirrorCamera.aspect
   tile.material.uniforms.side.value=s
   tile.material.uniforms.feed.value=t.texture
@@ -477,6 +509,7 @@ function inputs(dt){
  const actions=wheel.poll(pad,n,conf,dialog,block)
  if(block){brake=1;gas=steer=0;glance=0;return}
  glance=Number(wheel.held('22'))-Number(wheel.held('23'))
+ if(!rally&&!glance)glance=held('z')-held('x')
  if(manual&&wheel.held('6'))clutch=1
  if(onRoad&&!paused&&!dialog.open){
   glance=held('z')-held('x')
@@ -754,7 +787,7 @@ function step(dt){
  const s=state
  if(rally)return rallyStep(dt)
  if(onRoad&&(done||!['start','drive','exit'].includes(exam3.c.phase)))return roadTick(dt)
- const stalled=dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,steer,pad:pad||touch||arc.active,park,engine,height,road:onRoad})
+ const stalled=dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,steer,pad:pad||touch||arc.active,park,engine,height,road:onRoad,creep:onRoad||touch?CREEP:creep.speed})
  if(stalled){engine=false;warn(tr('发动机熄火，踩离合按 I 点火'));penalty('熄火',10)}
  if(onRoad)return roadTick(dt)
  if(abs(s.x)>(full?51:29)||s.z< (full?-45:-42)||s.z>(full?21:18)){park=true;warn(tr('已离开训练区域，请按 R 重练'))}
@@ -853,9 +886,10 @@ function penalty(msg,n,en){
  alert.classList.toggle('small',!alerts)
  const reason=document.createElement('span'),loss=document.createElement('strong'),remaining=document.createElement('small')
  reason.textContent=tr(msg);loss.textContent='−'+n;remaining.textContent=score+'/100'
- line.append(loss,reason,remaining);alert.prepend(line);soundCue('penalty')
+ line.append(loss,reason,remaining);alert.prepend(line)
+ const card=$('guide');card.classList.remove('hit');void card.offsetWidth;card.classList.add('hit');soundCue('penalty')
  if(alert.children.length>3)alert.lastChild.remove()
- setTimeout(()=>line.remove(),alerts?2850:3900)
+ setTimeout(()=>line.remove(),4600)
  const p=document.createElement('div');p.dataset.msg=msg;p.dataset.n=n;p.textContent=tr('{msg}  −{n} 分',{msg:tr(msg),n});$('log').prepend(p)
  if(exam&&score<80){done=true;park=true;resultFn=()=>tr('本次未通过 · 按 R 重新考试');$('result').textContent=resultFn()}
 }
@@ -1218,7 +1252,7 @@ function toMenu(){
 }
 if(params.has('menu')||!navigator.webdriver&&![...params.keys()].some(k=>!['framed','mobile','desktop'].includes(k))){toMenu();menu.showTitle()}
 // Test hook (also used to record the trailer).
-window.kemu={play,hud,get arc(){return arc},pilot(){piloted=true;autopilot();return {}},get codriver(){return codriver},get ghost(){return ghost},get music(){return [tunes.track,tunes.level]},chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},aimOf(id){const t=kit.aimOf(id);return {dx:look-t.look,dy:tilt-t.tilt}},get score(){return score},get lesson(){return lesson&&tutor.current()},get phase(){return phase},get item(){return item},get done(){return done},get manual(){return manual},get signal(){return signal},get park(){return park},get faults(){return Array.from($('log').children,p=>p.dataset.msg)},setTeach,setTrails,get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
+window.kemu={play,hud,penalty,get arc(){return arc},get creep(){return creep},get mirrors(){return glassAt},eye:()=>[-.365,view[0]/100,.144+view[1]/100],pilot(){piloted=true;autopilot();return {}},get codriver(){return codriver},get ghost(){return ghost},get music(){return [tunes.track,tunes.level]},chooseBiome,get biome(){return biome},get road(){return exam3?.c},get focus(){return kit?.focused},aimOf(id){const t=kit.aimOf(id);return {dx:look-t.look,dy:tilt-t.tilt}},get score(){return score},get lesson(){return lesson&&tutor.current()},get phase(){return phase},get item(){return item},get done(){return done},get manual(){return manual},get signal(){return signal},get park(){return park},get faults(){return Array.from($('log').children,p=>p.dataset.msg)},setTeach,setTrails,get gear(){return gear},get paused(){return paused},get state(){return state},get lap(){return lap},get world(){return stageWorld},get auto(){return auto},set auto(v){auto=v},
  get mode(){return mode},set mode(v){mode=v;cine=null},set night(v){if(rally)lap.night=v;else night=v;climate()},reset,checkpoint,
  // Put the car on the stage at distance s, already moving at v m/s.
  place(s,v=0){
@@ -1286,6 +1320,8 @@ function tireSlip(){
 let script=null,piloted=false
 // The steering slider of the yard. Phones keep their plain one for the road test and the rally stages.
 const arc=steerArc({text:textFor,touch,fine:()=>!manual})
+// How fast the car creeps with no foot on the gas.
+const creep=creepSlider({text:textFor,read,save});$('guide').after(creep.el)
 if(touch)document.querySelector('.t-right').append(arc.el);else $('actions').prepend(arc.el)
 function frame(t){
  // 60 fps is plenty on a phone; 120 Hz screens would only drain the battery.
@@ -1298,6 +1334,7 @@ function frame(t){
 function advance(dt,t,draw=true){
  inputs(dt)
  const sliding=slider&&!onRoad&&!rally&&!menuScene
+ document.body.classList.toggle('yard',!touch&&!onRoad&&!rally)
  document.body.classList.toggle('arc',sliding)
  if(!sliding||dialog.open)arc.release()
  if(!paused&&!dialog.open)arc.step(dt,state.wheel,abs(steer)>.03)
@@ -1319,6 +1356,13 @@ function advance(dt,t,draw=true){
  }
  if(rally)rallyWeather(stageWorld.atmosphere(lap.s),activeNight(),state.x,height(state.z),state.z)
  hud();teachHud(delta)
+ creep.draw()
+ // In the yard a lost point drops in right under the task, high in the middle.
+ const alert=$('deductions')
+ if(alert.firstChild){
+  const card=document.body.classList.contains('yard')&&$('guide').getBoundingClientRect()
+  alert.style.top=card?.height?round(card.bottom+10)+'px':''
+ }
  if(sliding)arc.draw(lesson&&!done?tutor.current()?.want:null)
  if(touch&&!menu.isOpen())touchHud()
  document.body.classList.toggle('menuopen',menu.isOpen())
@@ -1327,7 +1371,7 @@ function advance(dt,t,draw=true){
  // Parked cars and paused scenes do not need four identical renders on every animation frame.
  const m=state.chassis
  const stamp=[(onRoad||mode===4||rally||season===1||season===3||ground.moving())&&!paused&&!dialog.open?round(t/(rally?8:33)):0,lesson&&!paused?round(t/16):0,trails,innerWidth,innerHeight,item,mode,view.join(),look,tilt,orbit,orbitY,focus,glance,gear,park,brake>.08,signal,signal&&t%820<410,state.x,state.z,state.a,state.wheel,round(m.rpm),round(m.pitch*10000),round(m.roll*10000),round(m.lift*10000),round(state.v*100)].join('|')
- if(stamp!==rendered)stale=touch?3:1
+ if(stamp!==rendered)stale=touch?3:2
  if(stale>0||recording){stale--;render();rendered=stamp}
 }
 requestAnimationFrame(frame)
