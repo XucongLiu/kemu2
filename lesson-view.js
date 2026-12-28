@@ -266,7 +266,9 @@ export function lessonView({scene,tex,car,outside,height,shape,ghostCar}){
   const x=mix(a.x,b.x,t),z=mix(a.z,b.z,t),yaw=a.a+turn(a.a,b.a)*t,k=mix(a.k,b.k,t)
   const c=cos(yaw),d=sin(yaw)
   bodyPose.x=x-rear*d;bodyPose.z=z-rear*c;bodyPose.a=yaw
-  if(!o.cockpit||hypot(bodyPose.x-o.x,bodyPose.z-o.z)>2*front+.3)body.show(bodyPose,6.4,height)
+  // Not around the driver's eyes, nor through the camera when reversing in the chase view.
+  const [ex,ey,ez]=o.eye,near=ey<4&&hypot(bodyPose.x-ex,bodyPose.z-ez)<front+1.6
+  if(!near&&(!o.cockpit||hypot(bodyPose.x-o.x,bodyPose.z-o.z)>2*front+.3))body.show(bodyPose,6.4,height)
   else body.hide()
   bodyOutline(shadowOutline,bodyPose.x,bodyPose.z,yaw)
   for(const w of wheels){

@@ -1036,7 +1036,7 @@ function teachHud(dt){
   const l=full&&lesson.startsWith('item')?layouts[item]:null
   lanes=c.path?.map(p=>{const [x,z]=l?l.world(p.x,p.z):[p.x,p.z];return {x,z,a:l?l.yaw+p.yaw*l.side:p.yaw,k:(p.k||0)*(l?l.side:1),s:p.s}})
  }
- coach.update(c&&{...c,path:lanes||[],wheel:state.wheel},{dt:paused?0:dt,cockpit:!mode,x:state.x,z:state.z,a:state.a,key:c?keyOf(c.key||c.kind):'',lang,
+ coach.update(c&&{...c,path:lanes||[],wheel:state.wheel},{dt:paused?0:dt,cockpit:!mode,eye:cam.position.toArray(),x:state.x,z:state.z,a:state.a,key:c?keyOf(c.key||c.kind):'',lang,
   status:touch?tr('{score} 分  ·  {sec} 秒',{score,sec:elapsed.toFixed(0)}):'',hidden:paused||menu.isOpen()})
  const free=trails&&!c&&!rally&&!menuScene&&!done&&!exam&&(!onRoad||['start','drive'].includes(exam3.c.phase))
  coach.live(free?{x:state.x+rear*sin(state.a),z:state.z+rear*cos(state.a),a:state.a,k:tan(maxSteer*state.wheel)/wb,v:state.v,dir:gear==='R'||state.v<-.2?-1:1}:null)
