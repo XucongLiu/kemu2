@@ -51,8 +51,9 @@ const L=4.501,W=1.704,wb=2.604,front=2.2505,rear=1.25,half=W/2,turnR=Math.sqrt(5
 const names=['倒车入库','侧方停车','曲线行驶','直角转弯','坡道定点停车和起步']
 const whole=group(),course=[]
 let autoStall=0,onRoad=false,city,exam3,kit,savedSource=null,biome=0,drone=null,lastRender=0
-let rally=false,stageWorld=null,lap={},full=false,entering=false,updateNav,field,lines=[],item=0,stages=[],state={},mode=0,exam=false,score=100,phase=0,elapsed=0,started=false,done=false,errors=new Set(),guide='',stopTime=0,wasMoving=false,signal=0,park=false,engine=true,gear='P',manual=false,resultFn=null
-const start=[[9,-3.35,-PI/2],[7,-1.3,-PI/2],[0,6,0],[-.65,7,0],[.55,5,0]]
+let rally=false,stageWorld=null,lap={},full=false,entering=false,updateNav,field,lines=[],item=0,stages=[],state={},mode=0,exam=false,score=100,phase=0,elapsed=0,started=false,done=false,errors=new Set(),guide='',signal=0,park=false,engine=true,gear='P',manual=false,resultFn=null
+let trial={}
+const start=[[7.9,-4.4,-PI/2],[7,-1.3,-PI/2],[0,6,0],[-.65,7,0],[.55,5,0]]
 const slope=z=>z>=1.5?0:z>=-1.5?(1.5-z)**2/60:z>=-18.5?-z*.1:z>=-21.5?2-(21.5+z)**2/60:2
 const hill=z=>slope(full&&z< -22?-44-z:z)
 const height=(z,x=state.x)=>onRoad?0:rally?stageWorld.height(z,x):full?(abs(z+35)<=2.31?hill(x):0):item===4?hill(z):0
@@ -88,6 +89,11 @@ function line(x,z,X,Z,c=gold,check=true,width=.15){
  if(check)lines.push([x,z,X,Z])
 }
 function path(list,c=gold,check=true){for(let i=1;i<list.length;i++)line(...list[i-1],...list[i],c,check)}
+// Dashes with gaps of .25 m between them; the first and the last one reach the ends.
+function dashed(x,z,X,Z,c=white,dash=.5){
+ const len=hypot(X-x,Z-z),n=max(1,round((len+.25)/(dash+.25))),on=(len-(n-1)*.25)/n,dx=(X-x)/len,dz=(Z-z)/len
+ for(let i=0;i<n;i++){const t=i*(on+.25);line(x+t*dx,z+t*dz,x+(t+on)*dx,z+(t+on)*dz,c,false)}
+}
 function build(){
  whole.traverse(m=>{if(!m.isMesh)return
   m.geometry.dispose();if(m.material.map&&m.material!==road){m.material.map.dispose();m.material.dispose();mats.delete(m.material)}
@@ -106,7 +112,7 @@ function build(){
   }
   for(const z of [-27.75,-24.25])line(-46,z,3,z,gold,false)
   for(const x of [-14,-30])arrow(x,-26,PI/2)
-  for(const z of [1,6])arrow(-39,z,PI)
+  for(const z of [1,6])arrow(-37.95,z,PI)
   for(const x of [-28,10,14])arrow(x,15.2,-PI/2)
   arrow(28.65,-4,0);arrow(9,-18,0);arrow(9,-29,0)
   // Guides are separate from the yellow scored boundaries.
@@ -136,11 +142,14 @@ function buildItem(){
   let a=1.152,b=5.201,d=6.7515
   path([[-15,0],[-a,0],[-a,b],[a,b],[a,0],[15,0]])
   line(-15,-d,15,-d)
-  for(let s of [-1,1])line(s*(a+d),0,s*(a+d),-d,white,false)
+  // Long dashes: from the start only the last piece shows below the left mirror, and it is what the driver aims with.
+  for(let s of [-1,1])dashed(s*(a+d),0,s*(a+d),-d,white,.75)
+  dashed(-a,0,a,0)
  }else if(item===1){
   let a=3.87575
   path([[-12,0],[-a,0],[-a,2.504],[a,2.504],[a,0],[14,0]])
   line(-12,-3.356,14,-3.356)
+  dashed(-a,0,a,0,gold)
  }else if(item===2){
   let x=0,z=0,a=0
   for(let s of [1,-1])for(let j=0;j<80;j++){
@@ -166,7 +175,9 @@ function buildItem(){
    for(let x of [-1.75,1.75])line(x,z,x,z-.5)
   }
   for(let x of [-1.75,1.75])line(x,2,x,full?4:10)
-  for(let z of [-6.7515,-6.1015,-7.4015])line(-1.75,z,1.75,z,z===-6.7515?gold:white,false)
+  line(-1.75,-6.7515,1.75,-6.7515,gold,false)
+  for(let z of [-6.2515,-7.2515])dashed(-1.75,z,1.75,z)
+  dashed(1.45,-1.7515,1.45,-6.7515)
   for(let i=0;i<7;i++)box(field,i%2?white:0xdd3322,1.97,.78+.2*i,-6.7515,.09,.2,.09)
  }
  const sx=item===2?-4:item===3?5:item===4?-4:0,sz=item===4?-11:-10
@@ -717,13 +728,13 @@ function reset(fresh=true){
   codriver.load(w)
   w.group.visible=true
  }else{
-  const [x,z,a]=onRoad?[5.96,0,0]:full?[-39,-12,0]:start[item]
+  const [x,z,a]=onRoad?[5.96,0,0]:full?[-37.95,-10.9,0]:start[item]
   state={x,z,a,v:0,k:0,wheel:0,c:1,chassis:chassis()}
   if(stageWorld)stageWorld.group.visible=false
   ghost.hide()
  }
  stage(rally||onRoad);ground.stage(rally||onRoad)
- started=done=park=wasMoving=false;focus=phase=elapsed=signal=stopTime=look=tilt=until=0;engine=true
+ trial={};started=done=park=false;focus=phase=elapsed=signal=look=tilt=until=0;engine=true
  roadReset();cameraLabel()
  gear=rally?(manual?'1':'D'):manual?'N':'P';keys.clear();errors.clear();build();ground.reset(full,item,stages);ground.setSeason(rally?BIOMES[biome].weather:onRoad?0:season);climate()
  $('gear').replaceChildren(...gears().map(g=>{let b=document.createElement('button');b.textContent=g;b.onclick=()=>select(g);return b}))
@@ -893,6 +904,22 @@ function penalty(msg,n,en){
  const p=document.createElement('div');p.dataset.msg=msg;p.dataset.n=n;p.textContent=tr('{msg}  −{n} 分',{msg:tr(msg),n});$('log').prepend(p)
  if(exam&&score<80){done=true;park=true;resultFn=()=>tr('本次未通过 · 按 R 重新考试');$('result').textContent=resultFn()}
 }
+function repeatFault(msg,n,active,dt,clearOf=!active){
+ const clear=trial.clear??={}
+ if(active){clear[msg]=0;penalty(msg,n)}
+ else if(errors.has(msg)){
+  clear[msg]=clearOf?(clear[msg]||0)+dt:0
+  if(clear[msg]>=.3-1e-8)errors.delete(msg)
+ }
+}
+function bodyHits(A,B,dx,dz,x,z,c,s){
+ let lo=0,hi=1
+ for(const [p,q,h] of [[(A-x)*c-(B-z)*s,dx*c-dz*s,half+.075],[(A-x)*s+(B-z)*c,dx*s+dz*c,front+.075]]){
+  if(abs(q)<1e-8){if(abs(p)>h)return false;continue}
+  const u=(-h-p)/q,t=(h-p)/q;lo=max(lo,min(u,t));hi=min(hi,max(u,t))
+ }
+ return lo<=hi
+}
 function judge(dt){
  if(done)return
  if(full&&entering){
@@ -900,11 +927,12 @@ function judge(dt){
   if(guide)return
   entering=false
  }
- const {x,z,a,v}=full?layouts[item].local(state):state,c=cos(a),s=sin(a),moving=abs(v)>.045
+ const {x,z,a,v}=full?layouts[item].local(state):state,c=cos(a),s=sin(a),moving=abs(v)>.045,stopped=abs(v)<.012
  const X=(u,t)=>x+u*c+t*s,Z=(u,t)=>z-u*s+t*c
  const pts=[-half,half].flatMap(u=>[-front,front].map(t=>[X(u,t),Z(u,t)]))
  const wheels=[-1,1].flatMap(k=>[-1.354,1.25].map(t=>[X(k*(t<0?.73:.75),t),Z(k*(t<0?.73:.75),t)]))
  const inside=(w,d)=>pts.every(([u,t])=>abs(u)<w-.075&&t>.075&&t<d-.075)
+ const over=(n,limit)=>n-limit>1e-8
  guide=[['挂 R 挡，向右倒入车库并停稳','挂 D 挡，向左驶出至控制线','挂 R 挡，向左倒入车库并停稳','向右驶出车库，返回起点'],['挂 R 挡，倒入右侧车位并停稳','开左转向灯，挂 D 挡驶出车位'],['沿 S 弯行驶，保持车轮在线内'],['开右转向灯，向右转弯后直行'],['前保险杠对准中间黄线后停车','拉起手刹，准备坡道起步','松手刹，平稳驶上坡顶']][item][phase]
  if(full){
   if(item===0)guide=['向左倒车入库，停稳','右转出库，越过南侧控制线','向右倒车入库，停稳','再次右转出库，向南行驶'][phase]
@@ -921,56 +949,120 @@ function judge(dt){
    }
   }
  }
- if(manual)guide=guide.replaceAll('D 挡','1 挡')
- if((moving&&!(item===1&&full))||item===1&&gear==='R')started=true
- if(!started)return
- elapsed+=dt
- if(!item&&elapsed>210||item===1&&elapsed>90)penalty('项目超时',100)
- // Clip each painted segment against the vehicle rectangle in vehicle space.
+ if(manual)guide=item===2?'挂 2 挡或更高挡位，沿 S 弯行驶':guide.replaceAll('D 挡','1 挡')
+ if(moving&&!(item===1&&full)||item===1&&gear==='R'||item===4&&park)started=true
+ if(!started&&item!==1)return
+ if(started)elapsed+=dt
+ if(!item&&over(elapsed,210)||item===1&&over(elapsed,90))penalty('项目超时',100)
+ let bodyLine=false,wheelLine=false
  for(let [A,B,C,D] of lines){
   let dx=C-A,dz=D-B
-  if(item===0){
-   let lo=0,hi=1
-   for(let [p,q,h] of [[(A-x)*c-(B-z)*s,dx*c-dz*s,half+.075],[(A-x)*s+(B-z)*c,dx*s+dz*c,front+.075]]){
-    if(abs(q)<1e-8){if(abs(p)>h)lo=2;continue}
-    const u=(-h-p)/q,t=(h-p)/q;lo=max(lo,min(u,t));hi=min(hi,max(u,t))
-   }
-   if(lo<=hi)penalty('车身出线',100)
+  if(!item||item===1&&(B>0||D>0)){
+   bodyLine||=bodyHits(A,B,dx,dz,x,z,c,s)
   }else if(wheels.some(([u,t])=>{
    const f=clamp(((u-A)*dx+(t-B)*dz)/(dx*dx+dz*dz),0,1)
    return hypot(u-A-f*dx,t-B-f*dz)<.165
-  }))penalty('车轮压线',100)
+  }))wheelLine=true
  }
+ if(!item&&bodyLine)penalty('车身出线',100)
+ if(item===1){
+  repeatFault('车轮压线',10,wheelLine,dt)
+  repeatFault('车身触碰库位边线',10,!stopped&&bodyLine,dt,!bodyLine)
+ }else if(wheelLine)penalty('车轮压线',100)
  if(done)return
- let end=false,stopped=abs(v)<.012
+ let distance=0
+ if(item<2){
+  const axle=[X(0,rear),Z(0,rear)],last=trial.axle??axle
+  distance=hypot(axle[0]-last[0],axle[1]-last[1])
+  trial.axle=axle
+  if(v<-.012){trial.reverse=(trial.reverse||0)+distance;trial.forward=0}
+  else if(v>.012)trial.forward=(trial.forward||0)+distance
+ }
+ let end=false,stopCounts=item<4
  if(item===0){
-  if((phase===0||phase===2)&&inside(1.152,5.201)&&stopped&&c>.97)phase++
-  else if(phase===1&&X(0,-front)<-7.9035&&z<0)phase++
-  else if(phase===3&&(full?-1:1)*X(0,-front)>7.9035&&z<0)end=true
+  const parked=inside(1.152,5.201),before=phase
+  const side=phase===1||phase===2||phase===3&&full?-1:1
+  const past=wheels[0][0]*side>7.9035&&wheels[2][0]*side>7.9035
+  stopCounts=!parked&&(phase%2!==0||!past)
+  if(phase%2===0){
+   if(parked&&stopped&&c>.97)phase++
+   else if(over(trial.reverse,2)&&over(trial.forward,.3))penalty('倒库不入',100)
+  }else if(z<0){
+   if(-side*X(0,-front)>7.9035)penalty('未按规定路线行驶',100)
+   if(past){
+    if(phase===1)phase++
+    else end=true
+   }else if(phase===1&&z< -1&&abs(s)>.5){
+    trial.early=v<-.012?(trial.early||0)+distance:v>.012?0:trial.early
+    if(over(trial.early,.15))penalty('倒车前两前轮未过控制线',100)
+   }
+  }
+  if(phase!==before)trial.reverse=trial.forward=trial.early=0
  }else if(item===1){
-  if(!phase&&inside(3.87575,2.504)&&stopped&&s<-.95)phase++
+  const parked=inside(3.87575,2.504)
+  stopCounts=!parked&&(trial.reverse>0||v<-.012)
+  if(!phase){
+   if(parked&&stopped&&s<-.8)phase++
+   else{
+    if(stopped&&over(trial.reverse,3))trial.parkAttempt=true
+    if(trial.parkAttempt&&over(trial.forward,.3))penalty('停车后车身出线',100)
+   }
+  }
   if(phase&&moving&&gear!=='R'&&signal!==1&&z>1)penalty('驶出未开左转向灯',10)
   end=phase&&pts.every(p=>p[1]<0)&&x>4
  }else if(item===2){
+  trial.first=manual&&gear==='1'&&moving&&Z(0,-1.354)<0?(trial.first||0)+dt:0
+  if(over(trial.first,.5))penalty('未使用二挡及以上',5)
   let p=stages.at(-1);end=abs(x-p[0])<1.75&&z<p[1]-front&&c>.7
  }else if(item===3){
-  if(x>.3&&signal!==(full?1:-1))penalty(full?'未开左转向灯':'未开右转向灯',10)
+  if(x>.3&&z<1.802&&(!trial.turn||s>-.95)){
+   trial.turn=true
+   if(signal!==(full?1:-1))penalty(full?'未开左转向灯':'未开右转向灯',10)
+  }
+  if(trial.turn&&s<=-.95)guide='关闭转向灯，继续直行'
   end=x>7&&abs(z)<1.8
+  if(end&&signal)penalty('转弯后未关闭转向灯',10)
  }else{
   const delta=Z(0,-front)+6.7515
-  if(!phase&&abs(delta)<.65&&stopped){phase++;state.stopZ=z}
-  if(!phase&&delta<-.65)penalty('未定点停车',100)
-  if(phase===1&&park)phase++
-  if(phase&&z-state.stopZ>.3)penalty('后溜超过 30 厘米',100)
+  if(!phase){
+   trial.still=stopped&&delta<=4?(trial.still||0)+dt:0
+   const atStop=delta<=4&&(park||trial.still>=.6-1e-8)
+   if(atStop||over(-delta,.5)){
+    if(over(abs(delta),.5))penalty('未定点停车',100)
+    else if(over(abs(delta),.15))penalty('停车未对准停车线',10)
+    if(atStop){
+     const gap=1.675-max(...pts.map(p=>p[0]))
+     if(over(gap,.5))penalty('车身距右侧边线超过 50 厘米',100)
+     else if(over(gap,.3))penalty('车身距右侧边线超过 30 厘米',10)
+     trial.stop={delta,time:elapsed,hand:park}
+     phase=park?2:1
+    }else phase=2
+   }
+  }
+  const stop=trial.stop
+  if(stop){
+   const roll=delta-stop.delta
+   if(over(roll,.1))penalty('起步后溜超过 10 厘米',5)
+   if(over(roll,.3))penalty('后溜超过 30 厘米',100)
+   if(!stop.off){
+    if(over(elapsed-stop.time,30))penalty('起步超过 30 秒',100)
+    if(park){stop.hand=true;phase=2}
+    if(over(-roll,.1)){
+     stop.off=true;phase=2
+     if(!stop.hand)penalty('未拉紧手刹',10)
+    }
+   }
+  }
   end=!full&&phase===2&&z< -22
  }
- if(moving){stopTime=0;wasMoving=true}
- else if(wasMoving&&(item===0&&phase%2===0||item===1&&!phase||item===2)){
-  stopTime+=dt;if(stopTime>1.5){wasMoving=false;errors.delete('中途停车');penalty('中途停车',5)}
+ if(item<4){
+  trial.stopped=stopped&&stopCounts?(trial.stopped||0)+dt:0
+  repeatFault('中途停车',item===2?100:5,over(trial.stopped,2),dt,!stopCounts||!stopped)
  }
+ if(done)return
  if(end&&full){
   item=route[route.indexOf(item)+1];lines=course[item]
-  phase=elapsed=stopTime=0;started=wasMoving=false;entering=true;errors.clear()
+  trial={};phase=elapsed=0;started=false;entering=true;errors.clear()
   $('title').textContent=tr('全场连练  /  0{n}  {name}',{n:route.indexOf(item)+1,name:tr(item===4&&!manual?'终点区':names[item])})
   notice(tr('项目完成 · {score} 分',{score}))
   return
@@ -1003,7 +1095,7 @@ function setTrails(on){
 // The way from here to the next exercise: straight lines with rounded corners, for the rear axle.
 function wayTo(i){
  const x=state.x+rear*sin(state.a),z=state.z+rear*cos(state.a),pts=[[x,z],...{
-  1:[[-39,15.2],[6,15.2]],3:[[max(x+4,12),15.1],[26,15.1]],2:[[28.65,z-5],[28.65,-14]],
+  1:[[x,15.2],[6,15.2]],3:[[max(x+4,12),15.1],[26,15.1]],2:[[28.65,z-5],[28.65,-14]],
   4:manual?[[9,-35.25],[-12,-35.25]]:[[9,-26],[-50,-26]]}[i]],out=[],R=i===4?5.6:6.6
  const put=([x,z])=>{
   const q=out.at(-1),d=q?hypot(x-q.x,z-q.z):0
@@ -1046,7 +1138,7 @@ function teachTick(dt){
   if(!way&&full&&phase&&!lesson)return
   if(lesson)save('habits',habits)
   lesson=name
-  if(way)tutor.travel(wayTo(item),{zh:'慢慢开，车轮沿着彩色车道走',en:'Slowly, wheels on the coloured lanes'})
+  if(way)tutor.travel(wayTo(item),{zh:'慢慢开，车轮沿着彩色车道走',en:'Slowly, wheels on the coloured lanes'},manual&&item===2)
   else tutor.begin({item,full,manual,mirrored:full&&layouts[item].side<0,memory:habits})
  }
  const p=full&&!way?layouts[item].local(state):state
@@ -1054,13 +1146,13 @@ function teachTick(dt){
 }
 // The key that does it on the device in use.
 function keyOf(kind){
- const at={gearR:0,gearD:1,back:2,ahead:2,stop:2,left:3,leftSome:3,right:4,rightSome:4,signalL:5,signalR:6,signalOff:signal===1?5:6,handbrake:7,release:7,ignition:8}[kind]
+ const at={gearR:0,gearD:1,back:2,ahead:2,stop:2,creep:2,left:3,leftSome:3,right:4,rightSome:4,signalL:5,signalR:6,signalOff:signal===1?5:6,handbrake:7,release:7,ignition:8,gear2:9}[kind]
  if(at==null)return 'wheel'
  const brake=textFor('刹','Brk')
- return (touch?['R',manual?'1':'D',brake,'↺','↻','◀','▶','P',textFor('点火','Start')]:
-  src.selectedIndex===1?['LB','RB','LT','L←','L→','Q','E','A','I']:
-  src.selectedIndex>1?[manual?'R':'○',manual?'1':'×',brake,'↺','↻','◀','▶','□','I']:
-  [manual?'B':'2',manual?'1':'4','S','A','D','Q','E',textFor('空格','Space'),'I'])[at]
+ return (touch?['R',manual?'1':'D',brake,'↺','↻','◀','▶','P',textFor('点火','Start'),'2']:
+  src.selectedIndex===1?['LB','RB','LT','L←','L→','Q','E','A','I','RB']:
+  src.selectedIndex>1?[manual?'R':'○',manual?'1':'×',brake,'↺','↻','◀','▶','□','I','2']:
+  [manual?'B':'2',manual?'1':'4','S','A','D','Q','E',textFor('空格','Space'),'I','2'])[at]
 }
 function teachHud(dt){
  const c=lesson&&!menuScene&&!done?tutor.current():null

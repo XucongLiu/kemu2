@@ -1,85 +1,16 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import {lessons} from '../lesson.js'
 import {chassis,dynamics} from '../dynamics.js'
 
-const main=readFileSync(new URL('../main.js',import.meta.url),'utf8')
-const layout=readFileSync(new URL('../layout.js',import.meta.url),'utf8')
-const {abs,atan,cos,hypot,max,min,PI,sin}=Math
-function take(source,pattern,name){
- const value=source.match(pattern)?.[1]
- assert(value,'Could not find '+name+' in the game source')
- return value
-}
-const block=name=>take(main,new RegExp('(^function '+name+'\\([^\\n]*\\)\\{\\r?\\n[\\s\\S]*?^\\})','m'),name+'()')
-const constants=take(main,/^(const L=[^\r\n]*\bmaxSteer=[^\r\n]*)/m,'car dimensions')
-const starts=take(main,/^const start=(\[\[.*\]\])/m,'entry poses')
-const slopes=take(main,/^(const slope=.*\r?\nconst hill=.*\r?\nconst height=.*\r?\nconst surface=.*)/m,'hill height')
-const rows=take(layout,/^export const layouts=(\[[\s\S]*?\])\.map/m,'layout table')
-const route=Function('return '+take(layout,/^export const route=(\[.*\])/m,'route'))()
-const layouts=Function('const H=Math.PI/2\nreturn '+rows)().map(([X,Z,a,b,c,d,yaw])=>{
- const det=a*d-b*c
- return {det,local:s=>({x:(s.x-X)*a+(s.z-Z)*c,z:(s.x-X)*b+(s.z-Z)*d,a:(s.a-yaw)*det,v:s.v}),
-  world:(x,z,h)=>({x:X+a*x+b*z,z:Z+c*x+d*z,a:yaw+det*h})}
-})
-const entry=Function('PI','return '+starts)(PI)
-const {wb,maxSteer,front,rear,half}=Function('atan',constants+'\nreturn {wb,maxSteer,front,rear,half}')(atan)
-const makeJudge=Function('config','layouts','route',`
- const {sin,cos,hypot,abs,min,max,atan,atan2,PI}=Math
- const clamp=(x,l=-1,h=1)=>max(l,min(h,x)),white={},gold={},names=['Bay','Parallel','S-curve','Corner','Hill']
- const box=()=>({rotation:{}}),field={children:[]},signboard=()=>{},tr=x=>x,notice=()=>{},$=()=>({})
- const onRoad=false,rally=false,exam=true,keys=new Set(),block=false
- const {full,manual}=config
- let {item,state}=config
- let lines=[],stages=[],course=[],gear=state.v>0?(manual?'1':'D'):(manual?'N':'P')
- let signal=0,park=false,engine=true,clutch=0,brake=0
- let entering=false,done=false,score=100,phase=0,elapsed=0,started=false,wasMoving=false,stopTime=0,resultFn,guide
- const initial=item,errors=new Set(),faults=[]
- function penalty(msg,n){
-  if(done||errors.has(msg))return
-  errors.add(msg)
-  faults.push(msg)
-  score=max(0,score-n)
-  if(score<80){
-   done=true
-   park=true
-  }
- }
- function warn(){}
- ${constants}
- ${slopes}
- ${block('line')}
- ${take(main,/^(function path\([^\r\n]*)/m,'path()')}
- ${block('buildItem')}
- ${block('judge')}
- ${block('finish')}
- ${block('select')}
- buildItem()
- course[item]=lines
- return {st:()=>({gear,signal,park,engine,phase,score,faults,done:done||item!==initial}),
-  step(dt,control){
-   clutch=control.clutch
-   brake=control.brake
-   signal=control.signal
-   park=control.park
-   engine=control.engine
-   if(control.shift)select(control.shift)
-   if(dynamicsStep(dt,control)){
-    engine=false
-    penalty('熄火',10)
-   }
-   judge(dt)
-  }}
- function dynamicsStep(dt,control){
-  return config.dynamics(state,dt,{wb,maxSteer,rear,manual,gear,gas:control.gas,brake,clutch,
-   steer:control.steer,pad:config.analog,park,engine,height,creep:config.creep})
- }
-`)
+import {entry,layouts,makeJudge,wb,maxSteer,front,rear,half} from './judge.mjs'
+
+const {abs,max,min,PI}=Math
 const holdWords={
  left:['保持向左打满','Hold FULL LEFT'],right:['保持向右打满','Hold FULL RIGHT'],
  leftSome:['保持左转，对准标记','Keep turning left, on the mark'],
  rightSome:['保持右转，对准标记','Keep turning right, on the mark'],
- straight:['方向保持回正','Keep the wheel STRAIGHT'],follow:['方向对准标记','Keep the wheel on the mark']
+ straight:['方向保持回正','Keep the wheel STRAIGHT'],follow:['方向对准标记','Keep the wheel on the mark'],
+ creep:['减速至 1–2 公里/小时，缓慢靠近停车线','Slow to 1–2 km/h and ease up to the stop line']
 }
 function checkHold(q){
  if(!q.hold)return
@@ -116,11 +47,11 @@ function checkTravel(){
  lesson.tick(1/60,{...car,x:0,z:6,v:0,engine:false})
  assert.equal(lesson.current().key,'ignition')
  lesson.tick(1/60,{...car,x:0,z:6,v:0,engine:true})
- assert.equal(lesson.current().key,'gearD')
+ assert.equal(lesson.current().key,'gear2')
  lesson.stop()
 }
 checkTravel()
-const move=new Set(['ahead','back','drive','left','right','straight','leftSome','rightSome','follow','signalOff'])
+const move=new Set(['ahead','back','drive','left','right','straight','leftSome','rightSome','follow','creep','signalOff'])
 const names=['bay','parallel','curve','corner','hill']
 const at=(x,step)=>max(-step,min(step,x))
 const verbose=process.argv.includes('--verbose')
@@ -131,7 +62,7 @@ function run(item,full,manual,{literal,analog,react,brisk,owner,creep}){
  const frame=layouts[item],mirrored=full&&frame.det<0
  const v=full&&item===1?(owner?.6:1.10):0
  const state={...full?frame.world(...start):{x:start[0],z:start[1],a:start[2]},v,k:0,wheel:0,c:manual&&!v?1:0,chassis:chassis()}
- const game=makeJudge({item,state,full,manual,analog,dynamics,creep},layouts,route)
+ const game=makeJudge({item,state,full,manual,analog,dynamics,creep})
  const lesson=lessons({wb,maxSteer,front,rear,half}),memory=owner?{turn_t:1.9}:{}
  lesson.begin({item,full,manual,mirrored,memory})
  let q,path,leg=0,room=Infinity,seen='',acted='',due=0,goal=0,steer=0,braking=false,nextTick=0
@@ -182,7 +113,7 @@ function run(item,full,manual,{literal,analog,react,brisk,owner,creep}){
    else if(acted==='left')goal=1
    else if(acted==='right')goal=-1
    else if(acted==='straight')goal=0
-   else if(acted==='follow'||acted.endsWith('Some'))goal=q.want
+   else if(acted==='follow'||acted==='creep'||acted.endsWith('Some'))goal=q.want
   }
   // The hand moves the analog wheel, or taps the digital keys to hold a partial turn.
   if(analog)steer+=at(goal-steer,.02)
@@ -198,9 +129,9 @@ function run(item,full,manual,{literal,analog,react,brisk,owner,creep}){
   control.engine=j.engine
   const releasing=acted==='release'
   if(releasing&&releaseAt===undefined)releaseAt=t
-  const hill=item===4&&j.phase===2&&releaseAt!==undefined
-  control.gas=hill?.68:0
-  if(acted==='gearR'||acted==='gearD')control.shift=acted==='gearR'?'R':manual?'1':'D'
+  const hill=item===4&&j.phase===2&&releaseAt!==undefined,creeping=acted==='creep'
+  control.gas=hill?.68:creeping&&manual&&state.v<.43?.22:0
+  if(acted.startsWith('gear'))control.shift=acted==='gearR'?'R':acted==='gear2'?'2':manual?'1':'D'
   if(acted==='signalL'||acted==='signalR'||acted==='signalOff')control.signal=acted==='signalL'?1:acted==='signalR'?-1:0
   if(acted==='handbrake')control.park=true
   if(releasing&&t-releaseAt>.39)control.park=false
@@ -209,7 +140,7 @@ function run(item,full,manual,{literal,analog,react,brisk,owner,creep}){
   const target=owner?.6:q.dir<0?.8:1.1
   if(abs(state.v)>target+.024)braking=true
   if(abs(state.v)<target-.085)braking=false
-  control.brake=rolling?(brisk||hill?0:+braking):1
+  control.brake=rolling?(creeping?max(0,min(1,(state.v-.44)*2.5)):hill||brisk?0:+braking):1
   const clutchBite=rolling?(hill?t-releaseAt<.15?.36:0:abs(state.v)<.32?.29:0):1
   control.clutch=manual?clutchBite:0
   game.step(.01,control)

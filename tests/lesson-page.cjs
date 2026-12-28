@@ -21,17 +21,18 @@ function student({limit,words}){
   if(c.words.zh.includes(c.next?.zh??'\0'))return {end:'the next action is shown as the present one',seen:S.seen}
   if(ready){
    if(say==='left')S.told=1;else if(say==='right')S.told=-1;else if(say==='straight')S.told=0
-   else if(/Some|follow|drive/.test(say))S.told=c.want
+   else if(/Some|follow|creep|drive/.test(say))S.told=c.want
   }
   const aim=words?S.told:c.want||0
   const steer=Math.abs(aim-s.wheel)<.02?s.wheel:Math.max(-1,Math.min(1,aim))
   // Only the big words count: `kind` may already be the next step.
   const does=c.key,moving=!/^(gear|signal[LR]|handbrake|stop)/.test(does)&&!(!c.hold&&c.cue==null&&/left|right|straight/.test(does))
-  const goal=moving?(c.dir<0?.8:1.1):0,hill=does==='release'||kemu.item===4&&manual
+  const creep=does==='creep',goal=moving?(c.dir<0?.8:1.1):0,hill=does==='release'||kemu.item===4&&manual
   let gas=0,brake=goal&&Math.abs(v)<goal?0:1
-  if(hill&&goal){gas=Math.abs(v)<1.6?1:0;brake=Math.abs(v)>1.8?1:0}
+  if(creep){gas=manual&&v<.43?.22:0;brake=Math.max(0,Math.min(1,(v-.44)*2.5))}
+  else if(hill&&goal){gas=Math.abs(v)<1.6?1:0;brake=Math.abs(v)>1.8?1:0}
   if(ready){
-   if(does==='gearR'||does==='gearD'){brake=1;if(Math.abs(v)<.01&&(!manual||s.c>.8))press(does==='gearR'?manual?'b':'2':manual?'1':'4')}
+   if(does.startsWith('gear')){brake=1;if(Math.abs(v)<.01&&(!manual||s.c>.8))press(does==='gearR'?manual?'b':'2':does==='gear2'?'2':manual?'1':'4')}
    if(does==='signalL'&&kemu.signal!==1)press('q')
    if(does==='signalR'&&kemu.signal!==-1)press('e')
    if(does==='signalOff'&&kemu.signal)press(kemu.signal===1?'q':'e')
@@ -57,7 +58,7 @@ function student({limit,words}){
   const drive=o=>p.evaluate(student,{limit:240,...o})
   const bad=[]
   for(const license of ['C2','C1'])for(const words of [false,true]){
-   for(let item=0;item<(license==='C1'?5:4);item++){
+   for(let item=0;item<5;item++){
     await play({license,mode:'single',item})
     const r=await drive({words}),ok=r.end==='done'&&r.score===100
     console.log(ok?'ok  ':'BAD ',license,words?'words':'marks','item',item,JSON.stringify(ok?r.seen.join(' '):r))

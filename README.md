@@ -75,6 +75,18 @@ Use F or gamepad X at each inspection point. Drag to look or use the right stick
 
 Both tests show the reason for each deduction and the remaining score. Settings lets you move this alert to the lower right. Road assessment follows the supplied practice guide. The game uses simulated check-in, head direction as a proxy for observation, scripted traffic and a training speed profile for C2. A score of 90 passes. You can finish a run after failing.
 
+### Yard scoring
+
+The reverse bay starts in the half of the road farther from the bay, centered on the dashed white control line with both front wheels already across. The full course mirrors that position.
+
+- **Reverse bay** deducts 100 for crossing a boundary with the body, exceeding 210 s, reversing early before both front wheels cross, exiting the wrong way, or abandoning a reverse without parking. A stop over 2 s costs 5 each time, with exceptions for parking inside and waiting beyond the control line.
+- **Parallel parking** deducts 10 each time the wheels touch a lane edge or the moving body touches an end or the back of the space. Leaving without the left indicator costs 10. An unsuccessful park followed by pulling forward, or exceeding 90 s, costs 100. A stop over 2 s costs 5 each time after reversing begins, with an exception for parking inside.
+- **S-curve** deducts 100 for wheels on a line or a stop over 2 s. In C1, driving in first gear for over 0.5 s after the front axle enters costs 5. Use second gear or higher.
+- **Right-angle turn** deducts 100 for wheels on a line, 10 for a missing or wrong indicator, and 10 for leaving it on at the exit. A stop over 2 s costs 5 each time.
+- **Hill stop and start** applies in C1 only. Stay within 15 cm of the gold line and 30 cm of the inner right edge. Missing the stop target by over 15 cm costs 10, and over 50 cm costs 100. A right-edge gap over 30 cm costs 10, and over 50 cm costs 100. Moving off without setting the handbrake costs 10. Rolling back over 10 cm costs 5, and over 30 cm costs 100. Taking over 30 s to move off or putting a wheel on a boundary costs 100.
+
+The mock exam ends below 80 points. Repeatable faults can be counted again after 0.3 s clear.
+
 ## Run locally
 Open `index.html` in Chrome or Edge. For development:
 ```bash
@@ -84,6 +96,7 @@ npm run sounds     # re-packs assets/audio/*.mp3 → sounds.js
 node tests/audio-check.cjs
 node tests/rally-physics.cjs
 node tests/rally-check.cjs   # eight complete simulated laps
+node tests/rules-check.mjs   # yard scoring boundaries, including mirrored layouts
 node tests/lesson-check.mjs  # simulated learners follow every lesson, judged by the game's own rules
 node tests/lesson-page.cjs   # the same in the real page, including the full course
 node tests/steer-arc.cjs     # the steering slider, driven with a real mouse
@@ -118,6 +131,18 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 **在线试玩：** https://xucongliu.github.io/kemu2/ （镜像：https://kemu2.vercel.app）（直接进入拉力赛段：[`?track=rally`](https://xucongliu.github.io/kemu2/?track=rally)；自动驾驶演示：[`?track=rally&auto&cam=cine`](https://xucongliu.github.io/kemu2/?track=rally&auto&cam=cine)）
 
 **预告片：** [横屏 16:9](docs/trailer/kemu2-trailer-16x9.mp4) · [竖屏 9:16](docs/trailer/kemu2-trailer-9x16.mp4)。预告片画面由游戏逐帧录制，再用 HyperFrames 剪辑（见 [`trailer/`](trailer)）。
+
+### 科目二评分
+
+倒车入库从离库位较远的半幅车道起步。车身中心对准白色虚线，两前轮已越线。全场连练使用镜像起点。
+
+- **倒车入库**：车身压线、超过 210 秒、两前轮未越线就倒车、驶错方向、倒库不入，各扣 100 分。中途停车超过 2 秒，每次扣 5 分，库内停稳和越线后等待换倒挡除外。
+- **侧方停车**：车轮压车道边线、行驶中车身碰库位两端或后边线，每次扣 10 分。出库未开左灯扣 10 分，停车后车身出线又向前驶出或超过 90 秒扣 100 分。开始倒车后中途停车超过 2 秒每次扣 5 分，库内停稳除外。
+- **曲线行驶**：车轮压线或停车超过 2 秒扣 100 分。C1 前轴入弯后用 1 挡行驶超过 0.5 秒扣 5 分，应使用 2 挡或更高挡位。
+- **直角转弯**：车轮压线扣 100 分，转弯时未开灯、开错灯或出弯后未关灯各扣 10 分。中途停车超过 2 秒每次扣 5 分。
+- **坡道定点停车和起步**：仅 C1 考。车头偏离黄线超过 15 厘米扣 10 分，超过 50 厘米扣 100 分；车身距右侧边线内缘超过 30 厘米扣 10 分，超过 50 厘米扣 100 分。未拉手刹就起步扣 10 分，后溜超过 10 厘米扣 5 分，超过 30 厘米扣 100 分。起步超过 30 秒或车轮压线扣 100 分。
+
+模拟考试低于 80 分即结束。按次扣分的项目，离开违规状态满 0.3 秒后可再次扣分。
 
 ## 特色
 - 菜单与拉力赛有背景音乐，最后一个分段换成更快的版本，音乐与车辆音量可分别调节。曲目为 Joth 与 MintoDog 的 CC0 作品。科目二、科目三不放音乐，与真实考试一致。
@@ -156,6 +181,10 @@ This project is a practice aid. Exam rules and dimensions are approximations, no
 科目三按 F 确认绕车检查。鼠标拖动环视，点击高亮部件，也可按 Tab 切换后按 F 操作。手柄右杆环视，十字键上下选择，X 操作。完整说明见 [使用说明.md](使用说明.md)。
 
 ## 本地开发
+
+- `node tests/rules-check.mjs` 检查科目二各项扣分阈值及镜像场地。
+- `node tests/lesson-check.mjs` 检查模拟学员跟随教学后的得分。
+
 用 Chrome 或 Edge 打开 `index.html`。修改源码后运行 `npm install`、`npm run build`。修改音频后运行 `npm run sounds`。
 
 ## 致谢

@@ -83,5 +83,6 @@ export function dynamics(s,dt,{wb,maxSteer,rear,manual,gear,gas,brake,clutch,ste
  }
  m.pitch=atan(m.pitch);m.roll=atan(m.roll)
  m.slope=slope
- return manual&&dir&&coupled>.93&&wheelSpeed<.29*min(1,walk/CREEP)&&gas<.17&&engine
+ const stallSpeed=!road&&gear==='2'?.14:.29
+ return manual&&dir&&coupled>.93&&wheelSpeed<stallSpeed*min(1,walk/CREEP)&&gas<.17&&engine
 }

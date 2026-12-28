@@ -30,6 +30,7 @@ const say={
 const c1Say={
  gearR:['踩离合，挂倒挡','Press the clutch and select reverse'],
  gearD:['踩离合，挂1挡','Press the clutch and select first gear'],
+ gear2:['踩离合，挂2挡','Press the clutch and select second gear'],
  back:['慢抬离合，慢慢倒车','Ease up the clutch and reverse slowly'],
  ahead:['慢抬离合，慢慢前进','Ease up the clutch and drive slowly'],
  stop:['踩离合和刹车，停车','Press the clutch and brake to stop']
@@ -38,7 +39,8 @@ const held={
  left:['保持向左打满','Hold FULL LEFT'],right:['保持向右打满','Hold FULL RIGHT'],
  leftSome:['保持左转，对准标记','Keep turning left, on the mark'],
  rightSome:['保持右转，对准标记','Keep turning right, on the mark'],
- straight:['方向保持回正','Keep the wheel STRAIGHT'],follow:['方向对准标记','Keep the wheel on the mark']
+ straight:['方向保持回正','Keep the wheel STRAIGHT'],follow:['方向对准标记','Keep the wheel on the mark'],
+ creep:['减速至 1–2 公里/小时，缓慢靠近停车线','Slow to 1–2 km/h and ease up to the stop line']
 }
 const swapped={left:'right',right:'left',leftSome:'rightSome',rightSome:'leftSome',signalL:'signalR',signalR:'signalL'}
 const bilingual=([zh,en])=>({zh,en})
@@ -130,7 +132,7 @@ export function lessons({wb,maxSteer,front,rear,half}){
   const dir=g.dir,side=-dir,to=dir<0?0:-H,axis=dir<0?'x':'z',along=dir<0?'z':'x'
   const finish=dir<0?bayStop:g.stop?10.3-rear:8.8-rear
   let best
-  const offsets=dir<0?[0]:old?[old.target]:[-3.55,-3.39,-3.71,-3.23,-3.87]
+  const offsets=dir<0?[0]:old?[old.target]:[-4.4,-4.3,-4.2,-4.04,-3.88]
   // Near the bay mouth, keep the radius and fit the straightening point.
   const finishing=piece===1&&abs(angle(to-p.yaw))<.42
   const locks=finishing?[side*old.segs[1][1]]:piece===1
@@ -161,7 +163,7 @@ export function lessons({wb,maxSteer,front,rear,half}){
    const q=candidate(p,segs,dir,v,w,'bay')
    if(!q)continue
    const last=endOf(q.pts),error=abs(last[axis]-target)+.85*abs(angle(last.yaw-to))
-   const score=q.room-.85*error-.013*abs(goal-1)-(dir>0?.16*abs(target+3.55):0)
+   const score=q.room-.85*error-.013*abs(goal-1)-(dir>0?.26*abs(target+4.4):0)
    if(!best||score>best.score+.002)best={...q,target,score}
    if(piece&&score>.135)break
   }
@@ -312,8 +314,8 @@ export function lessons({wb,maxSteer,front,rear,half}){
   L={full,manual,mirrored,memory,legs:script(item,full),n:-1,
    react:learned===null?.27:clip(learned-.70,.08,.92),still:0,s:0,want:0,off:0,turn:0}
  }
- function travel(pts,tip){
-  L={n:-1,manual:manualMode,legs:[{dir:1,frame:flipFrame(false),type:'travel',follow:true}],
+ function travel(pts,tip,second=false){
+  L={n:-1,manual:manualMode,legs:[{dir:1,frame:flipFrame(false),type:'travel',follow:true,second}],
    ready:pts,travelTip:tip,still:0,react:.27,s:0,want:0,off:0,turn:0}
  }
  function stop(){L=null}
@@ -364,7 +366,7 @@ export function lessons({wb,maxSteer,front,rear,half}){
   setPath(plan)
   if(g.signal)steps.push({kind:g.signal})
   if(g.hand)steps.push({kind:'handbrake',tip:bilingual(['拉紧手刹，准备坡道起步','Set the handbrake and prepare for the hill start'])})
-  steps.push({kind:g.dir<0?'gearR':'gearD'})
+  steps.push({kind:g.dir<0?'gearR':L.manual&&(g.type==='curve'||g.second)?'gear2':'gearD'})
   const start={kind:g.hand?'release':g.dir<0?'back':'ahead'}
   if(g.type==='bay')start.tip=g.dir<0?bilingual(['低速倒车，留意库角','Reverse slowly and watch the bay corner']):bilingual(['先直行，车头出库后再转','Drive straight until the bonnet clears the bay'])
   if(g.type==='park')start.tip=bilingual(['注意车位两端和后视镜','Check your mirrors and watch both ends of the space'])
@@ -381,6 +383,10 @@ export function lessons({wb,maxSteer,front,rear,half}){
     last=lock
    }
    s+=length
+  }
+  if(g.type==='turn'){
+   const off=plan.pts.find(p=>p.x< -2&&p.yaw>1.4)
+   if(off){marks.push({kind:'signalOff',s:off.s+.35});marks.sort((a,b)=>a.s-b.s)}
   }
   if(marks[0]?.s<.07){
    const m=marks.shift()
@@ -425,7 +431,7 @@ export function lessons({wb,maxSteer,front,rear,half}){
  function cueOf(st){
   if(st?.s===undefined)return
   const v=L.speed,g=L.leg
-  if(st.braking)return st.s-L.s-v*(L.react+.045)-v*v/14
+  if(st.braking)return st.s-L.s-v*((g.type==='hill'?clip(L.react,.22,.68):L.react)+.045)-v*v/14
   if(g.type==='bay'&&st.piece===1)return st.s-L.s-v*L.react-.018
   // The parallel exit can finish as soon as the car clears the space.
   if(g.type==='park'&&g.dir>0&&st.piece===4)return st.s-L.s-v*L.react-.80
@@ -439,6 +445,7 @@ export function lessons({wb,maxSteer,front,rear,half}){
  }
  function holding(st){
   if(!st||st.s===undefined||due(st))return
+  if(L.leg.type==='hill'&&st.kind==='stop'&&st.s-L.s<2)return 'creep'
   if(L.leg.follow||L.trim||L.align&&st.piece===1)return 'follow'
   return L.lastSteer?.kind||'straight'
  }
@@ -505,6 +512,7 @@ export function lessons({wb,maxSteer,front,rear,half}){
   const g=L.leg
   if(st.kind==='gearR')return car.gear==='R'&&(!st.braking||L.speed<.012&&car.phase>=g.phase)
   if(st.kind==='gearD')return L.manual?car.gear==='1':car.gear==='D'
+  if(st.kind==='gear2')return Number(car.gear)>=2
   if(st.kind==='ahead'||st.kind==='back')return car.v*g.dir>.06
   if(st.kind==='handbrake')return car.park&&car.phase>=2
   if(st.kind==='release')return !car.park&&car.v>.14
@@ -519,7 +527,7 @@ export function lessons({wb,maxSteer,front,rear,half}){
  function finished(g,car){
   if(g.stop||g.type==='travel')return false
   const {x,z,a}=car
-  if(g.type==='bay')return z<0&&(g.frame.flip?-1:1)*(x-front*sin(a))>CONTROL
+  if(g.type==='bay')return z<0&&(g.frame.flip?-1:1)*(x-1.354*sin(a))-.73*abs(cos(a))>CONTROL
   if(g.type==='park')return x>4&&z+front*abs(cos(a))+half*abs(sin(a))<0
   if(g.type==='curve')return abs(x+EXIT)<1.75&&z<CZ-front&&cos(a)>.7
   if(g.type==='turn')return x>7&&abs(z)<1.8
@@ -553,10 +561,10 @@ export function lessons({wb,maxSteer,front,rear,half}){
    return
   }
   L.waitSignal=g.signal&&car.signal!==signalOf(g.signal)&&L.steps[L.i]?.kind!==g.signal&&
-   (g.type==='turn'||car.z>1)
+   (g.type==='turn'?car.x<=.3:car.z>1)
   const st=L.steps[L.i]
   if(st&&due(st)){
-   const gearPrompt=st.s===undefined&&(st.kind==='gearD'||st.kind==='gearR')
+   const gearPrompt=st.s===undefined&&st.kind.startsWith('gear')
    if(gearPrompt)st.wait=(st.wait||0)+dt
    if(st.lock!==undefined&&st.s!==undefined){
     if(st.wait===undefined){
@@ -584,7 +592,7 @@ export function lessons({wb,maxSteer,front,rear,half}){
      L.lastSteer=null
      openLeg(car)
     }else if(st.lock!==undefined)planAgain(0,true)
-   }else if(st.kind==='stop'&&L.still>.6&&g.phase!=null&&car.phase<g.phase){
+   }else if(st.kind==='stop'&&g.type!=='hill'&&L.still>.6&&g.phase!=null&&car.phase<g.phase){
     st.now=false
     st.s=L.s+.14
    }

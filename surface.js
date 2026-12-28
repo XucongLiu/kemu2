@@ -8,7 +8,7 @@ function clearways(full,item,curve){
  for(const i of full?route:[item]){
   const local=(w,...ps)=>add(w,...ps.map(p=>full?layouts[i].world(...p):p))
   switch(i){
-   case 0:local(10,[-16,-3.35],[16,-3.35]);local(5,[0,-3],[0,6]);break
+   case 0:local(10,[-16,-4.4],[16,-4.4]);local(5,[0,-3],[0,6]);break
    case 1:local(7,[-13,-1.4],[15,-1.4]);local(4.5,[-4,1.3],[4,1.3]);break
    case 2:local(7,[0,11],...curve, [curve.at(-1)[0],curve.at(-1)[1]-10]);break
    case 3:local(7,[0,13],[0,0],[16,0]);break
@@ -16,7 +16,7 @@ function clearways(full,item,curve){
   }
  }
  if(full){
-  add(10,[-39,4],[-39,10],[-35,15],[-21,15],[19,15])
+  add(10,[-37.95,4],[-37.95,10],[-34,15],[-21,15],[19,15])
   add(10,[9,-16],[9,-35],[0,-35])
   add(9,[9,-19],[7,-24],[3,-26],[-47,-26])
  }

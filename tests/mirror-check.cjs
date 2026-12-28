@@ -41,8 +41,8 @@ const pw=require('playwright-core'),shots=process.argv[2]
    await play(yard(0))
    await p.evaluate(d=>{kemu.mode=0;kemu.state.x=7.9035-d;for(let i=0;i<4;i++)kemu.tick(1/60)},ahead)
    const [x,y,w,h]=await p.evaluate(()=>kemu.mirrors[0]);await shot('mirror-'+ahead)
-   // A strip below the housing: how many of its rows are painted white.
-   const png=await p.screenshot({clip:{x:x+w*.25,y:y+h+5,width:w*.3,height:26}})
+   // A strip below the end of the housing nearest the car, where the lane still shows: how many of its rows are painted white.
+   const png=await p.screenshot({clip:{x:x+w*.86,y:y+h+5,width:w*.1,height:26}})
    return p.evaluate(async src=>{
     const im=new Image();im.src=src;await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');g.drawImage(im,0,0)
     const d=g.getImageData(0,0,c.width,c.height).data;let rows=0
